@@ -442,7 +442,7 @@ onUnmounted(() => {
             <div class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <span>KristaTech Blockchain Explorer</span>
               <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-900 border border-slate-300/60 dark:border-white/10 text-slate-700 dark:text-slate-300">
-                v1.6.0.0 • Proto 70984
+                v2.0.0.0 • Proto 71000
               </span>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">
