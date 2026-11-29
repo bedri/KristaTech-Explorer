@@ -118,16 +118,16 @@ export default defineEventHandler(async (event) => {
         height: 1,
         title: 'Fair Launch, KTDIP3, BIP324, Open-Entry & Hardening v1–v4',
         titleTr: 'Adil Başlangıç, KTDIP3, BIP324, Açık Katılım ve Hardening v1–v4',
-        desc: '0 premine, deterministic KTDIP3 v2 BLS PoP (mnmeta), BIP324 P2P v2, PoM/PoL/PoB, 4,200:250:10 VRF (100-blk maturity), ProUpReg cooldown, permanent 0-KRISTA Open-Entry, and 2/3 BFT LLMQ.',
-        descTr: '0 ön madencilik, deterministik KTDIP3 v2 BLS PoP (mnmeta), BIP324 P2P v2, PoM/PoL/PoB, 4.200:250:10 VRF (100-blok olgunluk), ProUpReg bekleme, kalıcı 0-KRISTA Açık Katılım ve 2/3 BFT LLMQ.'
+        desc: '0 premine, deterministic KTDIP3 v2 BLS PoP (mnmeta), BIP324 P2P v2, Live PoL 3x, 4,200:250:10 VRF (100-blk maturity), ProUpReg cooldown, permanent 0-KRISTA Open-Entry, and 2/3 BFT LLMQ.',
+        descTr: '0 ön madencilik, deterministik KTDIP3 v2 BLS PoP (mnmeta), BIP324 P2P v2, Canlı PoL 3x, 4.200:250:10 VRF (100-blok olgunluk), ProUpReg bekleme, kalıcı 0-KRISTA Açık Katılım ve 2/3 BFT LLMQ.'
       },
       {
         id: 'model_d',
         height: 200,
-        title: 'Balanced Model D, PoMBL v12 & PoBLS (#200)',
-        titleTr: 'Dengeli Model D, PoMBL v12 ve PoBLS (#200)',
-        desc: '15+1 committee (8 MN / 2 CL / 5 Open PoW; thr 8), Equal-Pay 60%/15 (4.00%), 5% MN, PoS 22%/3%, 17-Algo 3-Perm v12 (4,080), ≥55% MN VRF floor (V5), Dynamic 2/3 BFT LLMQ (4/5–11/15), and Developer Treasury governance.',
-        descTr: '15+1 komite (8 MN / 2 CL / 5 Açık PoW; eşik 8), Eşit Ücret %60/15 (%4,00), %5 MN, PoS %22/%3, 17-Algo 3-Perm v12 (4.080), ≥%55 MN VRF tabanı (V5), Dinamik 2/3 BFT LLMQ (4/5–11/15) ve Hazine yönetişimi.'
+        title: 'Option A Model D, PoMBL v12 & PoBLS (#200)',
+        titleTr: 'Seçenek A Model D, PoMBL v12 ve PoBLS (#200)',
+        desc: '15+1 committee (8 MN / 2 CL / 5 Open PoW; thr 8), Equal-Pay 60%/15 (4.00%), 10% MN, PoS 17%/3%, 17-Algo 3-Perm v12 (4,080), ≥55% MN VRF floor (V5), Dynamic 2/3 BFT LLMQ (4/5–11/15), and Developer Treasury governance.',
+        descTr: '15+1 komite (8 MN / 2 CL / 5 Açık PoW; eşik 8), Eşit Ücret %60/15 (%4,00), %10 MN, PoS %17/%3, 17-Algo 3-Perm v12 (4.080), ≥%55 MN VRF tabanı (V5), Dinamik 2/3 BFT LLMQ (4/5–11/15) ve Hazine yönetişimi.'
       },
       {
         id: 'stake_maturity_v2',

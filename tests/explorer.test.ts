@@ -91,7 +91,7 @@ function listFilesRecursive(dir: string, ext: string): string[] {
   return out
 }
 
-describe('KristaTech Protocol & Tokenomics Math (v2.0.0.0 / 71000)', () => {
+describe('KristaTech Protocol & Tokenomics Math (v2.0.0.1 / 71001)', () => {
   it('computes exact C++ CMasternode::GetBlockValue subsidy schedule', () => {
     assert.equal(calculateBlockSubsidy(0), 0)
     assert.equal(calculateBlockSubsidy(1), 0)
@@ -115,18 +115,18 @@ describe('KristaTech Protocol & Tokenomics Math (v2.0.0.0 / 71000)', () => {
     assert.equal(calculateTotalSupply(259202), 4406416.6345)
   })
 
-  it('computes exact unified Balanced Model D splits @ #200+ (Equal-Pay & 2/3 BFT LLMQ)', () => {
+  it('computes exact unified Option A Model D splits @ #200+ (Equal-Pay & 2/3 BFT LLMQ)', () => {
     // At Block 200+, gross subsidy is 17 KRISTA, 7% treasury = 1.19, 93% net = 15.81
-    // Balanced Model D: 5% Passive MN, 10% LLMQ, 60% Committee (15 seats = 4.00%/seat), 25% Producer (PoS 22%+3%)
+    // Option A Model D: 10% Passive MN, 10% LLMQ, 60% Committee (15 seats = 4.00%/seat), 20% Producer (PoS 17%+3%)
     const split200 = calculateModelDSplits(200)
     assert.equal(split200.subsidy, 17)
     assert.equal(split200.treasury, 1.19)
     assert.equal(split200.netPool, 15.81)
-    assert.equal(split200.passiveMn, 0.7905) // 5% of 15.81
+    assert.equal(split200.passiveMn, 1.581) // 10% of 15.81
     assert.equal(split200.committeeSeats, 15)
     assert.equal(split200.committeeTotal, 9.486) // 60% of 15.81
-    assert.equal(split200.producer, 3.9525) // 25% of 15.81 (PoW)
-    assert.equal(split200.posStaker, 3.4782) // 22% of 15.81 (PoS Staker)
+    assert.equal(split200.producer, 3.162) // 20% of 15.81 (PoW)
+    assert.equal(split200.posStaker, 2.6877) // 17% of 15.81 (PoS Staker)
     assert.equal(split200.posCoordinator, 0.4743) // 3% of 15.81 (PoS Signing Coordinator)
     assert.equal(split200.llmqTotal, 1.581) // 10% of 15.81
     assert.equal(split200.llmqQuorumSize, 5)
@@ -231,11 +231,11 @@ describe('KristaTech Protocol & Tokenomics Math (v2.0.0.0 / 71000)', () => {
     assert.equal(buildConsensusInfo(260000).currentEra, 'Balanced Model D • Epoch #2')
   })
 
-  it('classifies PoS/PoW Balanced Model D block reward outputs @ #200+ including 1-block lag LLMQ and PoS Coordinator', () => {
+  it('classifies PoS/PoW Option A Model D block reward outputs @ #200+ including 1-block lag LLMQ and PoS Coordinator', () => {
     const classifiedModelD = classifyBlockRewardOutputs(
       [
-        { n: 1, address: 'KTStakerAddr', amount: 3.4782 },
-        { n: 2, address: 'KTPassiveMnAddr', amount: 0.7905 },
+        { n: 1, address: 'KTStakerAddr', amount: 2.6877 },
+        { n: 2, address: 'KTPassiveMnAddr', amount: 1.581 },
         { n: 3, address: 'KTPrevLlmqSigner1', amount: 0.3162 },
         { n: 4, address: 'KTSeat1Addr', amount: 0.6324 },
         { n: 5, address: 'KTCoordAddr', amount: 0.4743 },

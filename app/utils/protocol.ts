@@ -297,8 +297,8 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
     }
   }
 
-  // UPGRADE_FAIRNESS Balanced Model D: 5% Passive MN, 10% Signer-Only LLMQ, 60% Equal-Pay Committee (15 seats), 25% Producer (PoS 22%+3%)
-  const passiveMnSats = Math.floor((netPoolSats * 5) / 100)
+  // UPGRADE_FAIRNESS Option A Model D: 10% Passive MN, 10% Signer-Only LLMQ, 60% Equal-Pay Committee (15 seats), 20% Producer (PoS 17%+3%)
+  const passiveMnSats = Math.floor((netPoolSats * 10) / 100)
   const committeeSats = Math.floor((netPoolSats * 60) / 100)
   const llmqSats = Math.floor((netPoolSats * 10) / 100)
   const producerSats = netPoolSats - passiveMnSats - committeeSats - llmqSats

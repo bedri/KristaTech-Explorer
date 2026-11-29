@@ -442,11 +442,11 @@ onUnmounted(() => {
             <div class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <span>KristaTech Blockchain Explorer</span>
               <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-900 border border-slate-300/60 dark:border-white/10 text-slate-700 dark:text-slate-300">
-                v2.0.0.0 • Proto 71000
+                v2.0.0.1 • Proto 71001
               </span>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              Fair Launch • Zero Premine • Balanced Model D (8+2+5 • 5/10/60/25) • 4,200:250:10 VRF (≥55% MN Floor) • KTDIP3 • Hardening v4 • MESCAL v2 • BIP324
+              Fair Launch • Zero Premine • Option A Model D (8+2+5 • 10/10/60/20) • 4,200:250:10 VRF (≥55% MN Floor) • KTDIP3 • Hardening v4 • MESCAL v2 • BIP324
             </p>
           </div>
 

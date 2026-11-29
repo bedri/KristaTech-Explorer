@@ -284,16 +284,16 @@ const volumeBars = computed(() => {
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.treasury, 4) }}</div>
         </div>
         <div class="p-3.5 rounded-xl bg-brand-blue/10 border border-brand-blue/20">
-          <div class="text-brand-blue font-semibold">Passive MN ({{ simHeight >= 200 ? '5%' : '0%' }})</div>
+          <div class="text-brand-blue font-semibold">Passive MN ({{ simHeight >= 200 ? '10%' : '0%' }})</div>
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.passiveMn, 4) }}</div>
         </div>
         <div class="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20">
           <div class="text-purple-700 dark:text-purple-300 font-semibold">
-            Producer ({{ simHeight >= 200 ? '25%' : '100%' }})
+            Producer ({{ simHeight >= 200 ? '20%' : '100%' }})
           </div>
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.producer, 4) }}</div>
           <div v-if="simHeight >= 200" class="text-[10px] text-slate-500 mt-0.5">
-            PoS: 22% ({{ simSplits.posStaker }}) + 3% Coord ({{ simSplits.posCoordinator }})
+            PoS: 17% ({{ simSplits.posStaker }}) + 3% Coord ({{ simSplits.posCoordinator }})
           </div>
         </div>
         <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
