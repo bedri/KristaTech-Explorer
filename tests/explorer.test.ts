@@ -91,7 +91,7 @@ function listFilesRecursive(dir: string, ext: string): string[] {
   return out
 }
 
-describe('KristaTech Protocol & Tokenomics Math (v1.5.9.0 / 70983)', () => {
+describe('KristaTech Protocol & Tokenomics Math (v1.6.0.0 / 70984)', () => {
   it('computes exact C++ CMasternode::GetBlockValue subsidy schedule', () => {
     assert.equal(calculateBlockSubsidy(0), 0)
     assert.equal(calculateBlockSubsidy(1), 0)
