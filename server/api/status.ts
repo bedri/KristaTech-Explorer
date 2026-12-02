@@ -5,8 +5,11 @@ import { getValidatorPoolData } from './validators'
 import {
   buildConsensusInfo,
   calculateBlockSubsidy,
+  calculatePendingEpochTreasury,
   calculateTotalSupply,
   getSafeHashrateLookupWindow,
+  PROTOCOL_BURN_SCRIPT_ASM,
+  PROTOCOL_BURN_SCRIPT_HEX,
   TARGET_BLOCK_TIME_SECONDS
 } from '../../app/utils/protocol'
 
@@ -20,7 +23,9 @@ let cachedBurnStats = {
   total: 0,
   protocolBurn: 0,
   voluntaryBurn: 0,
-  ktBurnOutputs: 0
+  ktBurnOutputs: 0,
+  opReturnBurn: 0,
+  opReturnBurnCount: 0
 }
 
 function normalizeAmount(val: number | null | undefined): number {
@@ -45,10 +50,24 @@ export async function getBurnStats(indexedHeight: number) {
       [BURN_ADDRESSES[0], BURN_ADDRESSES[1]]
     )
 
+    const opReturnRow = await dbGet(
+      `
+      SELECT
+        COALESCE(SUM(v.amount), 0) AS op_return_burn,
+        COUNT(*) AS op_return_count
+      FROM vout v
+      WHERE v.script_type = 'nulldata'
+        AND v.amount > 0
+        AND (LOWER(v.script_hex) = ? OR LOWER(v.script_asm) = ?)
+    `,
+      [PROTOCOL_BURN_SCRIPT_HEX, PROTOCOL_BURN_SCRIPT_ASM.toLowerCase()]
+    )
+
     const protocolOutSats = Math.round((burnOutputsRow?.protocol_out_burn || 0) * 1e8)
     const voluntarySats = Math.round((burnOutputsRow?.voluntary_out_burn || 0) * 1e8)
-    // UPGRADE_FAIRNESS (Block 1): 100% of PoS tx fees are paid symmetrically to the Staker (not burned).
-    const protocolSats = protocolOutSats
+    const opReturnSats = Math.round((opReturnRow?.op_return_burn || 0) * 1e8)
+    // UTXO Hygiene: OP_RETURN <"KTBRN"> protocol burns are already excluded from Core nMoneySupply; keep ktBurnOutputs legacy-only.
+    const protocolSats = protocolOutSats + opReturnSats
     const totalSats = protocolSats + voluntarySats
     const ktBurnOutSats = protocolOutSats + voluntarySats
 
@@ -56,7 +75,9 @@ export async function getBurnStats(indexedHeight: number) {
       total: Math.round(totalSats) / 1e8,
       protocolBurn: Math.round(protocolSats) / 1e8,
       voluntaryBurn: Math.round(voluntarySats) / 1e8,
-      ktBurnOutputs: Math.round(ktBurnOutSats) / 1e8
+      ktBurnOutputs: Math.round(ktBurnOutSats) / 1e8,
+      opReturnBurn: Math.round(opReturnSats) / 1e8,
+      opReturnBurnCount: Number(opReturnRow?.op_return_count || 0)
     }
     cachedBurnHeight = indexedHeight
   } catch (err) {
@@ -246,6 +267,30 @@ async function fetchStatusData(): Promise<any> {
     ...milestone
   }
 
+  let rewardLedger: any = null
+  try {
+    const rl = await callRpc('getrewardledgerinfo')
+    if (rl && typeof rl === 'object') {
+      rewardLedger = {
+        active: Boolean(rl.active),
+        activationHeight: rl.activationHeight ?? 1,
+        tipHeight: rl.tipHeight ?? currentHeight,
+        flushThreshold: normalizeAmount(rl.flushThreshold),
+        flushFloor: normalizeAmount(rl.flushFloor),
+        inactivityFlushBlocks: rl.inactivityFlushBlocks ?? 2880,
+        dustPruneBlocks: rl.dustPruneBlocks ?? 259200,
+        maxFlushesPerBlock: rl.maxFlushesPerBlock ?? 16,
+        accountCount: Number(rl.accountCount || 0),
+        totalAccrued: normalizeAmount(rl.totalAccrued),
+        pendingThresholdQueue: Number(rl.pendingThresholdQueue || 0),
+        pendingInactivityQueue: Number(rl.pendingInactivityQueue || 0)
+      }
+    }
+  } catch (_) {
+    rewardLedger = null
+  }
+  const pendingEpochTreasury = calculatePendingEpochTreasury(currentHeight)
+
   const rawSupply =
     info?.moneysupply !== undefined && info?.moneysupply !== null && info.moneysupply > 0
       ? normalizeAmount(info.moneysupply)
@@ -271,6 +316,8 @@ async function fetchStatusData(): Promise<any> {
     totalSupply: rawSupply,
     circulatingSupply,
     lockedValidatorSupply,
+    pendingEpochTreasury,
+    rewardLedger,
     burnedSupply,
     validatorPool: validatorPoolData.summary,
     coordinatorVrf: validatorPoolData.coordinatorVrf,

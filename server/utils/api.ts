@@ -14,7 +14,7 @@ export const SPECIAL_ADDRESS_LABELS = new Set([
 export function isValidAddressParam(addr: string): boolean {
   if (!addr) return false
   if (SPECIAL_ADDRESS_LABELS.has(addr)) return true
-  if (/^(kt|tk|rt)1p[ac-hj-np-z02-9]{58}$/.test(addr)) return true
+  if (/^(kt|tk|rt)1(p[ac-hj-np-z02-9]{58}|q[ac-hj-np-z02-9]{38,58})$/.test(addr)) return true
   return /^[1-9A-HJ-NP-Za-km-z]{33,36}$/.test(addr)
 }
 

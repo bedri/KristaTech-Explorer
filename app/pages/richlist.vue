@@ -126,17 +126,33 @@ const supplyBar = computed(() => {
       </div>
     </div>
 
-    <!-- Special Protocol Accounts: Treasury & Official Burn Addresses -->
-    <div v-if="rich?.success" class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <!-- Special Protocol Accounts: Treasury, KTBRN Zero-UTXO Burn & Legacy Burn Addresses -->
+    <div v-if="rich?.success" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
       <div class="glass-card rounded-xl p-5 space-y-2 border border-amber-500/20">
         <div class="flex items-center justify-between text-xs">
           <span class="font-bold text-amber-600 dark:text-amber-300 uppercase">{{ t('treasuryAddressBadge') }} (7.0%)</span>
-          <span class="font-mono text-slate-500">{{ rich.treasury.utxoCount }} UTXOs</span>
+          <span class="font-mono text-slate-500">{{ rich.treasury.utxoCount }} UTXOs • 240-blk epoch</span>
         </div>
         <NuxtLink :to="`/address/${rich.treasury.address}`" class="block font-mono text-xs sm:text-sm text-brand-salmon hover:underline truncate">
           {{ rich.treasury.address }}
         </NuxtLink>
         <div class="text-lg font-extrabold text-slate-800 dark:text-white">{{ formatCoins(rich.treasury.balance, 2) }}</div>
+        <div v-if="rich.pendingEpochTreasury > 0" class="text-[11px] font-mono text-slate-500">
+          Pending epoch: {{ formatCoins(rich.pendingEpochTreasury, 2) }}
+        </div>
+      </div>
+
+      <div class="glass-card rounded-xl p-5 space-y-2 border border-orange-500/30">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-orange-600 dark:text-orange-400 uppercase">🔥 {{ t('ktbrnBurnLabel') }}</span>
+          <span class="font-mono text-slate-500">{{ rich.opReturnBurn?.outputs || 0 }} outputs</span>
+        </div>
+        <div class="font-mono text-xs text-slate-600 dark:text-slate-300 truncate">
+          {{ rich.opReturnBurn?.tag || 'OP_RETURN <"KTBRN">' }}
+        </div>
+        <div class="text-lg font-extrabold text-orange-600 dark:text-orange-400">
+          {{ formatCoins(rich.opReturnBurn?.burned || 0, 4) }}
+        </div>
       </div>
 
       <div
@@ -152,6 +168,22 @@ const supplyBar = computed(() => {
           {{ b.address }}
         </NuxtLink>
         <div class="text-lg font-extrabold text-orange-600 dark:text-orange-400">{{ formatCoins(b.burned, 4) }}</div>
+      </div>
+    </div>
+
+    <!-- KTIP-0015 Deterministic Accrued Reward Ledger Strip -->
+    <div v-if="rich?.rewardLedger" class="glass-card rounded-xl px-5 py-3.5 border-l-4 border-l-emerald-500 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="font-bold text-emerald-700 dark:text-emerald-300">⏳ KTIP-0015 {{ t('accruingRewardsLabel') }} (rewarddb)</span>
+        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono font-bold">
+          {{ formatCoins(rich.rewardLedger.totalAccrued, 4) }}
+        </span>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 font-mono text-slate-600 dark:text-slate-300">
+        <span>Accounts: <strong>{{ rich.rewardLedger.accountCount }}</strong></span>
+        <span>Auto-Flush: <strong>{{ formatCoins(rich.rewardLedger.flushThreshold, 2) }}</strong></span>
+        <span>Pending Queue: <strong>{{ rich.rewardLedger.pendingThresholdQueue }}</strong></span>
+        <span v-if="rich.pendingEpochTreasury > 0">Epoch Treasury Pending: <strong>{{ formatCoins(rich.pendingEpochTreasury, 2) }}</strong></span>
       </div>
     </div>
 
@@ -229,6 +261,9 @@ const supplyBar = computed(() => {
                   </span>
                   <span v-if="h.isTaproot" class="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[10px] font-sans font-semibold">
                     Taproot
+                  </span>
+                  <span v-else-if="h.isSegwit" class="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[10px] font-sans font-semibold">
+                    SegWit
                   </span>
                 </div>
               </td>

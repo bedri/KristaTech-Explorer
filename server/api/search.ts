@@ -91,8 +91,8 @@ export default defineEventHandler(async (event) => {
     return { success: false, error: 'Block or transaction hash not found' }
   }
 
-  // 4. Check for Wallet or Taproot Contract Address (Base58 33-36 chars or 62-char Bech32m kt1p.../tk1p.../rt1p...)
-  if (/^((kt|tk|rt)1p[ac-hj-np-z02-9]{58}|[1-9A-HJ-NP-Za-km-z]{33,36})$/.test(query)) {
+  // 4. Check for Wallet, SegWit (kt1q...), or Taproot (kt1p...) Address
+  if (/^((kt|tk|rt)1(p[ac-hj-np-z02-9]{58}|q[ac-hj-np-z02-9]{38,58})|[1-9A-HJ-NP-Za-km-z]{33,36})$/.test(query)) {
     const normalized = normalizeTaprootAddress(query)
     return { success: true, type: 'address', target: `/address/${normalized}` }
   }

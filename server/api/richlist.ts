@@ -2,6 +2,7 @@ import { BURN_ADDRESSES, dbGet, dbQuery, TREASURY_ADDRESS } from '../utils/db'
 import { setCacheControl } from '../utils/api'
 import { getCachedStatusData } from './status'
 import { getValidatorPoolData } from './validators'
+import { isSegwitAddress, isTaprootAddress } from '../../app/utils/protocol'
 
 const RICHLIST_CACHE_TTL_MS = 10_000
 let cachedRichList: any = null
@@ -98,7 +99,8 @@ export default defineEventHandler(async (event) => {
         utxoCount: row.utxo_count || 0,
         sharePct,
         isTreasury: row.address === TREASURY_ADDRESS,
-        isTaproot: /^(kt|tk|rt)1p[ac-hj-np-z02-9]{58}$/.test(row.address || ''),
+        isTaproot: isTaprootAddress(row.address),
+        isSegwit: isSegwitAddress(row.address),
         validatorTrack: validatorMap.get(row.address) || null
       }
     })
@@ -122,7 +124,14 @@ export default defineEventHandler(async (event) => {
       totalSupply: status.totalSupply,
       circulatingSupply: status.circulatingSupply,
       lockedValidatorSupply: status.lockedValidatorSupply,
+      pendingEpochTreasury: status.pendingEpochTreasury || 0,
+      rewardLedger: status.rewardLedger || null,
       burnedSupply: status.burnedSupply,
+      opReturnBurn: {
+        tag: 'OP_RETURN <"KTBRN">',
+        burned: status.burnedSupply?.opReturnBurn || 0,
+        outputs: status.burnedSupply?.opReturnBurnCount || 0
+      },
       holderCount: holderCountRow?.cnt || 0,
       top10Pct,
       top50Pct,

@@ -128,13 +128,16 @@ const nextMilestoneLabel = computed(() => {
           </div>
         </div>
         <div class="mt-4 text-xs text-slate-600 dark:text-slate-300 flex justify-between items-center">
-          <span>{{ t('premine') }}: 0 • 🔒 {{ formatNumber(status.lockedValidatorSupply || 0, 0) }} KRISTA</span>
+          <span>
+            {{ t('premine') }}: 0 • 🔒 {{ formatNumber(status.lockedValidatorSupply || 0, 0) }} KRISTA
+            <span v-if="status.rewardLedger?.totalAccrued > 0"> • ⏳ {{ formatNumber(status.rewardLedger.totalAccrued, 2) }}</span>
+          </span>
           <span class="text-brand-blue font-semibold group-hover:translate-x-0.5 transition-transform">→</span>
         </div>
       </NuxtLink>
 
       <!-- Card 3: Burned Supply -->
-      <NuxtLink to="/address/KTburnCYcDjF1GsXa5k3tc3eZrVVbqefyWr" class="glass-card rounded-xl p-5 relative overflow-hidden group block">
+      <NuxtLink to="/richlist" class="glass-card rounded-xl p-5 relative overflow-hidden group block">
         <div class="flex items-center gap-4">
           <div class="p-3 bg-orange-500/10 rounded-lg text-orange-500">
             <UIcon name="i-heroicons-fire" class="w-6 h-6" aria-hidden="true" />
@@ -151,7 +154,7 @@ const nextMilestoneLabel = computed(() => {
             {{ t('protocolBurn') }}: {{ formatNumber(status.burnedSupply?.protocolBurn || 0, 2) }} •
             {{ t('voluntaryBurn') }}: {{ formatNumber(status.burnedSupply?.voluntaryBurn || 0, 2) }}
           </span>
-          <span class="text-orange-500 font-mono text-[11px]">KTburn... →</span>
+          <span class="text-orange-500 font-mono text-[11px]">KTBRN / KTburn →</span>
         </div>
       </NuxtLink>
 
@@ -194,7 +197,7 @@ const nextMilestoneLabel = computed(() => {
         </div>
       </NuxtLink>
 
-      <!-- Card 6: Active Validator Pool & 4,200:250:10 Fair VRF -->
+      <!-- Card 6: Active Validator & Miner Pool (KTIP-0016 3-Tier) -->
       <NuxtLink to="/validators" class="glass-card rounded-xl p-5 relative overflow-hidden group block">
         <div class="flex items-center gap-4">
           <div class="p-3 bg-purple-500/10 rounded-lg text-purple-500">
@@ -215,11 +218,11 @@ const nextMilestoneLabel = computed(() => {
             <span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-300 font-medium">
               {{ t('trackCoinLock') }}: {{ status.validatorPool?.coin_lock || 0 }}
             </span>
-            <span class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-300 font-medium">
-              {{ t('trackPowLock') }}: {{ status.validatorPool?.pow_lock || 0 }}
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-medium">
+              {{ t('trackZeroCoin') }}: {{ status.validatorPool?.zerocoin_pow || 0 }}
             </span>
-            <span v-if="status.validatorPool?.zerocoin_pow > 0" class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-medium">
-              {{ t('trackZeroCoin') }}: {{ status.validatorPool.zerocoin_pow }}
+            <span v-if="status.validatorPool?.bootstrap > 0" class="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-300 font-medium">
+              {{ t('trackBootstrap') }}: {{ status.validatorPool.bootstrap }}
             </span>
           </div>
           <span class="text-purple-500 font-semibold group-hover:translate-x-0.5 transition-transform">→</span>

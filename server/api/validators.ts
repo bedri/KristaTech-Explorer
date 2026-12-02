@@ -3,8 +3,6 @@ import { dbGet } from '../utils/db'
 import { BoundedTtlCache, setCacheControl } from '../utils/api'
 import {
   type AdamTrackSpec,
-  ADAM_COORD_WEIGHT_COIN_LOCK,
-  ADAM_COORD_WEIGHT_POW_LOCK,
   MODEL_D_ACTIVATION_HEIGHT,
   calculateCoordinatorWeights,
   getAdamTrackSpec,
@@ -48,6 +46,16 @@ export async function getValidatorPoolData() {
     rawList = []
   }
 
+  let miningInfo: any = null
+  try {
+    const mi = await callRpc('getadammininginfo')
+    if (mi && typeof mi === 'object') {
+      miningInfo = mi
+    }
+  } catch (_) {
+    miningInfo = null
+  }
+
   const summary: ValidatorPoolSummary = {
     total: rawList.length,
     funded: 0,
@@ -83,18 +91,15 @@ export async function getValidatorPoolData() {
     const track = String(entry?.track || 'bootstrap')
     const unlockHeight = typeof entry?.unlock_height === 'number' ? entry.unlock_height : 0
 
-    let vrfTickets = 0
-    let vrfSeatPct = 0
-    if (track === 'masternode') {
-      vrfTickets = coordinatorVrf.effectiveMnWeightEach
-      vrfSeatPct = coordinatorVrf.perMnSeatPct
-    } else if (track === 'coin_lock') {
-      vrfTickets = ADAM_COORD_WEIGHT_COIN_LOCK
-      vrfSeatPct = coordinatorVrf.perCoinLockSeatPct
-    } else if (track === 'pow_lock') {
-      vrfTickets = ADAM_COORD_WEIGHT_POW_LOCK
-      vrfSeatPct = coordinatorVrf.perPowLockSeatPct
-    }
+    // Under KTIP-0016 (ADAM_MN_COORD_V6), PoBLS coordinator selection is uniform over Active MNs
+    // (cold-start Coin-Lock fallback applies only when 0 Active MNs exist).
+    const vrfTickets = track === 'masternode' ? 1 : 0
+    const vrfSeatPct =
+      track === 'masternode'
+        ? coordinatorVrf.perMnSeatPct
+        : track === 'coin_lock'
+          ? coordinatorVrf.perCoinLockSeatPct
+          : 0
 
     return {
       index: typeof entry?.index === 'number' ? entry.index : idx,
@@ -180,7 +185,7 @@ export async function getValidatorPoolData() {
           payoutAddress: dmn?.payoutAddress || ownerAddress,
           votingAddress: dmn?.votingAddress || ownerAddress,
           status,
-          version: mn.version ?? 71001,
+          version: mn.version ?? 71008,
           dip3: Boolean(mn.dip3 || dmn),
           proTxHash: mn.proTxHash || dmn?.proTxHash || '',
           registeredHeight: dmn?.registeredHeight ?? mn.registeredHeight ?? 0,
@@ -222,7 +227,7 @@ export async function getValidatorPoolData() {
       payoutAddress: dmn?.payoutAddress || dmn?.ownerAddress || '',
       votingAddress: dmn?.votingAddress || dmn?.ownerAddress || '',
       status,
-      version: 71001,
+      version: 71008,
       dip3: true,
       proTxHash: dmn?.proTxHash || '',
       registeredHeight: dmn?.registeredHeight ?? 0,
@@ -252,7 +257,7 @@ export async function getValidatorPoolData() {
     poseBanned: masternodes.filter((m) => m.status === 'POSE_BANNED').length
   }
 
-  const openPowAvailable = summary.pow_lock + summary.zerocoin_pow + summary.bootstrap
+  const openPowAvailable = summary.zerocoin_pow + summary.bootstrap + summary.pow_lock
   const buildQuotaSummary = (spec: AdamTrackSpec) => {
     const sharePct = (seats: number) =>
       spec.committeeSize > 0
@@ -264,13 +269,17 @@ export async function getValidatorPoolData() {
       committeeActive: spec.committeeActive,
       committeeSize: spec.committeeSize,
       threshold: spec.threshold,
+      minRelaxedThreshold: spec.minRelaxedThreshold,
       committeePoolPct: spec.committeePoolPct,
       masternode: {
-        used: Math.min(spec.masternodeQuota, summary.masternode),
+        used: 0,
         available: summary.masternode,
         max: spec.masternodeQuota,
-        rewardShareNetPct: sharePct(spec.masternodeQuota),
-        perSeatNetPct: spec.perSeatNetPct
+        rewardShareNetPct: spec.isModelD ? 50 : 0,
+        llmqPoolNetPct: spec.isModelD ? 40 : 0,
+        passivePoolNetPct: spec.isModelD ? 10 : 0,
+        posCoordBonusNetPct: spec.isModelD ? 3 : 0,
+        perSeatNetPct: 0
       },
       coinLock: {
         used: Math.min(spec.coinLockQuota, summary.coin_lock),
@@ -301,6 +310,7 @@ export async function getValidatorPoolData() {
     modelDQuotas,
     coordinatorVrf,
     modelDCoordinatorVrf,
+    miningInfo,
     validators,
     quorum,
     masternodeStats,

@@ -305,8 +305,17 @@ function isClickableAddress(addr) {
                     <span v-else-if="output.script_type === 'witness_v1_taproot' || output.script_type === 'mescalcontract'" class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold">
                       📜 {{ t('taprootContract') }}
                     </span>
+                    <span v-else-if="output.script_type === 'witness_v0_keyhash' || output.script_type === 'witness_v0_scripthash'" class="px-2 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 text-[11px] font-semibold">
+                      SegWit
+                    </span>
                     <span v-else-if="output.proTxDecoded" class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 text-[11px] font-semibold">
                       🛡️ {{ t('proTxBadge') }}
+                    </span>
+                    <span v-else-if="output.protocolOpReturn?.kind === 'ktlq'" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-mono font-semibold">
+                      ✓ KTLQ
+                    </span>
+                    <span v-else-if="output.protocolOpReturn?.kind === 'ktbrn'" class="px-2 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400 text-[11px] font-mono font-semibold">
+                      KTBRN
                     </span>
                     <span v-else-if="output.script_type === 'nulldata' || output.address === 'OP_RETURN'" class="px-2 py-0.5 rounded bg-slate-500/15 text-slate-600 dark:text-slate-300 text-[11px] font-mono font-semibold">
                       {{ t('opReturnBadge') }}
@@ -358,6 +367,33 @@ function isClickableAddress(addr) {
                   Magic: {{ output.proTxDecoded.magic }} • Type: 0x0{{ output.proTxDecoded.code }}
                   <span v-if="output.proTxDecoded.version !== null"> • v{{ output.proTxDecoded.version }}</span>
                   • {{ output.proTxDecoded.payloadBytes }} B
+                </p>
+              </div>
+              <div
+                v-else-if="output.protocolOpReturn"
+                class="p-3 rounded-lg border space-y-1 text-xs"
+                :class="
+                  output.protocolOpReturn.kind === 'ktbrn'
+                    ? 'bg-orange-500/5 border-orange-500/20'
+                    : output.protocolOpReturn.kind === 'ktlq'
+                      ? 'bg-emerald-500/5 border-emerald-500/20'
+                      : 'bg-teal-500/5 border-teal-500/20'
+                "
+              >
+                <div
+                  class="font-semibold"
+                  :class="
+                    output.protocolOpReturn.kind === 'ktbrn'
+                      ? 'text-orange-700 dark:text-orange-300'
+                      : output.protocolOpReturn.kind === 'ktlq'
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-teal-700 dark:text-teal-300'
+                  "
+                >
+                  {{ locale === 'tr' ? output.protocolOpReturn.labelTr : output.protocolOpReturn.label }}
+                </div>
+                <p class="font-mono text-slate-500 break-all">
+                  Tag: {{ output.protocolOpReturn.tag }} • {{ output.protocolOpReturn.payloadBytes }} B • Hex: {{ output.protocolOpReturn.dataHex }}
                 </p>
               </div>
               <div v-else-if="output.opReturnDecoded" class="p-3 rounded-lg bg-slate-100 dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 space-y-1 text-xs">

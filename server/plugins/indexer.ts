@@ -11,6 +11,7 @@ import {
 import { publishExplorerEvent, setMempoolFetcher } from '../utils/events'
 import { incrementReorgCount, updateIndexerState } from '../utils/indexerState'
 import { decodeKtdip3ProTxAsm } from '../../app/utils/formatters'
+import { isProtocolBurnScript } from '../../app/utils/protocol'
 
 let isSyncing = false
 let hasBackfilledLegacy = false
@@ -211,7 +212,7 @@ async function insertBlockAndTxs(block: any, txMap: Map<string, any>): Promise<v
         hasProTxOutput = true
       }
 
-      if (isBurnAddress(address) && outSats > 0) {
+      if ((isBurnAddress(address) || isProtocolBurnScript(scriptHex, scriptAsm)) && outSats > 0) {
         hasBurnOutput = true
       }
 

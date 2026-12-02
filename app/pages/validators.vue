@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useI18n } from '~/composables/useI18n'
+import { calculateRewardFlushThreshold } from '~/utils/protocol'
 import { formatDurationSeconds, formatNumber, shortenHash } from '~/utils/formatters'
 
 const { locale, t } = useI18n()
@@ -122,15 +123,15 @@ function trackLabel(track) {
       </span>
     </div>
 
-    <!-- Dual-Track Committee Quota Cards (8/2/5 Balanced Model D @ #200+) -->
+    <!-- KTIP-0016 3-Tier Role Separation Cards (10-Seat Committee: 6 Coin-Lock + 4 Free Entry @ #200+) -->
     <div v-if="valData?.quotas" class="grid grid-cols-1 md:grid-cols-3 gap-5">
       <div class="glass-card rounded-xl p-5 space-y-3 border-t-4 border-t-purple-500">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300">
-            Sub-Track 1A • Masternode
+            Masternode Role • KTDIP3
           </span>
           <span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-200">
-            {{ valData.quotas.masternode.used }} / {{ valData.quotas.masternode.max }} seats
+            Coord + 2/3 BFT LLMQ
           </span>
         </div>
         <div class="text-2xl font-extrabold text-slate-800 dark:text-white">
@@ -139,18 +140,18 @@ function trackLabel(track) {
         <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
           <div
             class="h-full bg-purple-500 rounded-full"
-            :style="{ width: `${Math.min(100, (valData.quotas.masternode.used / valData.quotas.masternode.max) * 100)}%` }"
+            :style="{ width: (valData.summary?.masternode || 0) > 0 ? '100%' : '0%' }"
           ></div>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.masternode.rewardShareNetPct }}%</strong> (Equal {{ valData.quotas.masternode.perSeatNetPct }}% / seat) • <strong>4,200</strong> VRF weight (KTDIP3)
+          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.masternode.rewardShareNetPct }}%</strong> (40% LLMQ + 10% Passive + 3% PoS Coord) • Excluded from 10-seat miner committee
         </p>
       </div>
 
       <div class="glass-card rounded-xl p-5 space-y-3 border-t-4 border-t-amber-500">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">
-            Sub-Track 1B • Coin-Lock
+            Tier 1 • Coin-Lock Committee
           </span>
           <span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-200">
             {{ valData.quotas.coinLock.used }} / {{ valData.quotas.coinLock.max }} seats
@@ -162,52 +163,55 @@ function trackLabel(track) {
         <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
           <div
             class="h-full bg-amber-500 rounded-full"
-            :style="{ width: `${Math.min(100, (valData.quotas.coinLock.used / valData.quotas.coinLock.max) * 100)}%` }"
+            :style="{ width: `${Math.min(100, (valData.quotas.coinLock.used / Math.max(1, valData.quotas.coinLock.max)) * 100)}%` }"
           ></div>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.coinLock.rewardShareNetPct }}%</strong> (Equal {{ valData.quotas.coinLock.perSeatNetPct }}% / seat; 60%/15) • <strong>250</strong> VRF weight (uncapped)
+          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.coinLock.rewardShareNetPct }}%</strong> (Equal {{ valData.quotas.coinLock.perSeatNetPct }}% / seat; 6/10)
+          <span v-if="valData.miningInfo?.tracks?.coin_lock" class="block mt-1 font-mono text-[11px] text-amber-700 dark:text-amber-300">
+            ~{{ valData.miningInfo.tracks.coin_lock.est_selection_pct }}% / blk • ~{{ formatNumber(valData.miningInfo.tracks.coin_lock.est_daily_krista, 2) }} KRISTA/day
+          </span>
         </p>
       </div>
 
-      <div class="glass-card rounded-xl p-5 space-y-3 border-t-4 border-t-sky-500">
+      <div class="glass-card rounded-xl p-5 space-y-3 border-t-4 border-t-emerald-500">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-300">
-            Track 2 • Open PoW
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-300">
+            Tier 2 • Free Entry (0 KRISTA)
           </span>
           <span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-200">
             {{ valData.quotas.openPow.used }} / {{ valData.quotas.openPow.max }} seats
           </span>
         </div>
         <div class="text-2xl font-extrabold text-slate-800 dark:text-white">
-          {{ valData.quotas.openPow.available }} <span class="text-sm font-medium text-slate-500">Miners (10 PoW / Zero-Coin)</span>
+          {{ valData.summary?.zerocoin_pow || 0 }} <span class="text-sm font-medium text-slate-500">Active (Adaptive {{ valData.miningInfo?.adaptive_pow?.zerocoin?.bits ?? 15 }}-bit PoW)</span>
         </div>
         <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
           <div
-            class="h-full bg-sky-500 rounded-full"
-            :style="{ width: `${Math.min(100, (valData.quotas.openPow.used / valData.quotas.openPow.max) * 100)}%` }"
+            class="h-full bg-emerald-500 rounded-full"
+            :style="{ width: `${Math.min(100, (valData.quotas.openPow.used / Math.max(1, valData.quotas.openPow.max)) * 100)}%` }"
           ></div>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.openPow.rewardShareNetPct }}%</strong> (3 Funded [10 VRF] + {{ valData.quotas.openPow.zeroCoinMaxSeats ?? 2 }} Zero-Coin [0 VRF] • {{ valData.quotas.openPow.perSeatNetPct }}% / seat)
+          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.openPow.rewardShareNetPct }}%</strong> ({{ valData.quotas.openPow.perSeatNetPct }}% / seat; thr {{ valData.quotas.threshold }}→{{ valData.quotas.minRelaxedThreshold ?? 3 }})
+          <span v-if="valData.miningInfo?.tracks?.zerocoin_pow" class="block mt-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+            ~{{ valData.miningInfo.tracks.zerocoin_pow.est_selection_pct }}% / blk • ~{{ formatNumber(valData.miningInfo.tracks.zerocoin_pow.est_daily_krista, 2) }} KRISTA/day
+          </span>
         </p>
       </div>
     </div>
 
-    <!-- 4,200 : 250 : 10 Fair Capital Coordinator VRF Live Distribution -->
+    <!-- ADAM_MN_COORD_V6 Coordinator, Adaptive PoW & KTIP-0015 Live Telemetry -->
     <div v-if="valData?.coordinatorVrf" class="glass-card rounded-2xl p-6 space-y-4">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
         <div>
           <h2 class="text-lg font-bold text-slate-800 dark:text-white flex flex-wrap items-center gap-2">
             <span>{{ t('coordVrfTitle') }}</span>
             <span class="px-2 py-0.5 rounded bg-brand-blue/15 text-brand-blue text-[11px] font-bold">
-              {{ valData.coordinatorVrf.isModelD ? '≥55% MN Floor (Balanced Model D • V5)' : '≥55% MN Floor @ #200 (Model D • V5)' }}
+              {{ valData.coordinatorVrf.vrfVersion }} ({{ valData.coordinatorVrf.mode === 'mn_uniform' ? 'Uniform Active MN' : 'Cold-Start Fallback' }})
             </span>
-            <span
-              v-if="valData.coordinatorVrf.mnFloorApplied && valData.quotas?.committeeActive"
-              class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold"
-            >
-              ≥{{ valData.coordinatorVrf.mnFloorPct }}% {{ t('mnFloorBadge') }}
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+              {{ valData.coordinatorVrf.vrfKeyMaturityBlocks }}-Blk Maturity
             </span>
           </h2>
           <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
@@ -215,31 +219,35 @@ function trackLabel(track) {
           </p>
         </div>
         <span class="text-xs font-mono px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-white/10 font-semibold">
-          Total Pool Weight: {{ formatNumber(valData.coordinatorVrf.totalPoolWeight, 0) }}
+          {{ valData.coordinatorVrf.activeMnCount > 0 ? `Coordinator Pool: ${formatNumber(valData.coordinatorVrf.totalPoolWeight, 0)} MNs` : `Fallback Pool: ${formatNumber(valData.coordinatorVrf.totalPoolWeight, 0)} Coin-Lock` }}
         </span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-        <div class="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 flex justify-between items-center">
+        <div class="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 flex justify-between items-center gap-2">
           <div>
-            <div class="font-bold text-purple-700 dark:text-purple-300">Masternode Track (4,200 base)</div>
-            <div class="text-slate-600 dark:text-slate-300 mt-0.5">{{ formatNumber(valData.coordinatorVrf.totalMnWeight, 0) }} weight ({{ valData.coordinatorVrf.perMnSeatPct }}% / MN)</div>
+            <div class="font-bold text-purple-700 dark:text-purple-300">PoBLS Coordinator (MN Uniform)</div>
+            <div class="text-slate-600 dark:text-slate-300 mt-0.5">{{ valData.coordinatorVrf.perMnSeatPct }}% / Active MN • {{ valData.coordinatorVrf.fallbackTimeoutSecs }}s fallback</div>
           </div>
           <div class="text-lg font-extrabold text-purple-700 dark:text-purple-300">{{ valData.coordinatorVrf.mnSharePct }}%</div>
         </div>
-        <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 flex justify-between items-center">
+        <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex justify-between items-center gap-2">
           <div>
-            <div class="font-bold text-amber-700 dark:text-amber-300">Coin-Lock Track (250 weight)</div>
-            <div class="text-slate-600 dark:text-slate-300 mt-0.5">{{ formatNumber(valData.coordinatorVrf.totalCoinLockWeight, 0) }} weight ({{ valData.coordinatorVrf.perCoinLockSeatPct }}% / validator)</div>
+            <div class="font-bold text-emerald-700 dark:text-emerald-300">Adaptive Zero-Coin PoW</div>
+            <div class="text-slate-600 dark:text-slate-300 mt-0.5">
+              Base {{ valData.miningInfo?.adaptive_pow?.zerocoin?.base_bits ?? 15 }} + {{ valData.miningInfo?.adaptive_pow?.zerocoin?.extra_bits ?? 0 }} extra • Pool {{ valData.miningInfo?.adaptive_pow?.zerocoin?.active_pool ?? (valData.summary?.zerocoin_pow || 0) }}/{{ valData.miningInfo?.adaptive_pow?.zerocoin?.pool_cap ?? 256 }}
+            </div>
           </div>
-          <div class="text-lg font-extrabold text-amber-700 dark:text-amber-300">{{ valData.coordinatorVrf.coinLockSharePct }}%</div>
+          <div class="text-lg font-extrabold text-emerald-700 dark:text-emerald-300">{{ valData.miningInfo?.adaptive_pow?.zerocoin?.bits ?? 15 }}-bit</div>
         </div>
-        <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 flex justify-between items-center">
+        <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 flex justify-between items-center gap-2">
           <div>
-            <div class="font-bold text-sky-700 dark:text-sky-300">Funded PoW-Lock (10 weight)</div>
-            <div class="text-slate-600 dark:text-slate-300 mt-0.5">{{ formatNumber(valData.coordinatorVrf.totalPowLockWeight, 0) }} weight ({{ valData.coordinatorVrf.perPowLockSeatPct }}% / validator)</div>
+            <div class="font-bold text-sky-700 dark:text-sky-300">KTIP-0015 &amp; Quorum Policy</div>
+            <div class="text-slate-600 dark:text-slate-300 mt-0.5">240-blk Treasury • Lag-1 KTLQ • 2/3 BFT LLMQ</div>
           </div>
-          <div class="text-lg font-extrabold text-sky-700 dark:text-sky-300">{{ valData.coordinatorVrf.powLockSharePct }}%</div>
+          <div class="text-base font-extrabold text-sky-700 dark:text-sky-300 font-mono">
+            {{ formatNumber(calculateRewardFlushThreshold(valData?.height || 200), 2) }} KRISTA
+          </div>
         </div>
       </div>
     </div>
@@ -292,7 +300,6 @@ function trackLabel(track) {
                   { key: 'all', label: t('allFilter') },
                   { key: 'masternode', label: t('trackMasternode') },
                   { key: 'coin_lock', label: t('trackCoinLock') },
-                  { key: 'pow_lock', label: t('trackPowLock') },
                   { key: 'zerocoin_pow', label: t('trackZeroCoin') },
                   { key: 'bootstrap', label: t('trackBootstrap') }
                 ]"

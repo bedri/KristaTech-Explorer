@@ -153,6 +153,12 @@ function exportTransactionsCsv() {
                 📜 {{ t('taprootAddressBadge') }}
               </span>
               <span
+                v-else-if="addressResult.isSegwitAddress"
+                class="text-xs font-semibold px-2.5 py-0.5 rounded bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30"
+              >
+                {{ t('segwitAddressBadge') }}
+              </span>
+              <span
                 v-else
                 class="text-xs font-semibold px-2.5 py-0.5 rounded bg-brand-salmon/10 text-brand-salmon border border-brand-salmon/25"
               >
@@ -164,7 +170,7 @@ function exportTransactionsCsv() {
                 :key="vIdx"
                 class="text-xs font-semibold px-2.5 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30"
               >
-                🛡️ ADAM {{ ve.track }} ({{ ve.vrfTickets }} VRF)
+                {{ ve.track === 'masternode' ? '🛡️ KTDIP3 MN (PoBLS / LLMQ)' : `⛏️ ADAM ${ve.track}` }}
               </span>
 
               <span
@@ -221,6 +227,31 @@ function exportTransactionsCsv() {
             🔒 {{ t('lockedValidatorBalance') }}: {{ formatCoins(addressResult.lockedBalance) }}
             <span v-if="addressResult.maxLockHeight">(#{{ addressResult.maxLockHeight }})</span>
           </p>
+          <div
+            v-if="addressResult.accruedReward && addressResult.accruedReward.balance > 0"
+            class="mt-2 pt-2 border-t border-slate-200/60 dark:border-white/10 space-y-1 text-xs"
+          >
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-emerald-700 dark:text-emerald-300 font-semibold">
+                ⏳ {{ t('accruingRewardsLabel') }}:
+              </span>
+              <span class="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                {{ formatCoins(addressResult.accruedReward.balance, 4) }}
+              </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+              <div
+                class="h-full bg-emerald-500 rounded-full"
+                :style="{ width: `${Math.min(100, addressResult.accruedReward.progressPct || 0)}%` }"
+              ></div>
+            </div>
+            <div class="flex items-center justify-between text-[10px] font-mono text-slate-500">
+              <span>Auto @ {{ formatCoins(addressResult.accruedReward.flushThreshold, 2) }} ({{ addressResult.accruedReward.progressPct }}%)</span>
+              <span v-if="addressResult.accruedReward.eligibleForNextFlush" class="text-emerald-600 dark:text-emerald-400 font-bold">
+                Next Flush
+              </span>
+            </div>
+          </div>
         </div>
 
         <div class="glass-card rounded-xl p-5">
@@ -447,8 +478,13 @@ function exportTransactionsCsv() {
                 </div>
                 <div class="font-mono break-all text-slate-600 dark:text-slate-300">PubKey: {{ ve.pubkey }}</div>
                 <div class="font-semibold text-slate-800 dark:text-white">
-                  {{ t('vrfTickets') }}: {{ ve.vrfTickets }} ({{ ve.vrfSeatPct }}%)
-                  <span v-if="ve.unlock_height > 0">• Unlock #{{ ve.unlock_height }}</span>
+                  <span v-if="ve.track === 'masternode'">
+                    PoBLS Coord: {{ ve.vrfSeatPct }}% • LLMQ / Passive (No Miner Seat)
+                  </span>
+                  <span v-else>
+                    ADAM Miner Committee ({{ ve.track === 'coin_lock' ? '250 CLTV • 6 seats' : '0-KRISTA Free Entry • 4 seats' }})
+                  </span>
+                  <span v-if="ve.unlock_height > 0"> • Unlock #{{ ve.unlock_height }}</span>
                 </div>
               </div>
             </div>
@@ -507,7 +543,7 @@ function exportTransactionsCsv() {
                       </span>
                     </td>
                     <td class="p-3.5 font-semibold">{{ formatCoins(b.reward, 2) }}</td>
-                    <td class="p-3.5 font-mono text-xs">{{ b.height >= 200 ? `${b.solvedSeats}/15` : '—' }}</td>
+                    <td class="p-3.5 font-mono text-xs">{{ b.height >= 200 ? `${b.solvedSeats}/10` : '—' }}</td>
                     <td class="p-3.5 text-right text-xs text-slate-500">{{ formatDate(b.time) }}</td>
                   </tr>
                 </tbody>

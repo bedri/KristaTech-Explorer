@@ -116,34 +116,34 @@ export default defineEventHandler(async (event) => {
       {
         id: 'bootstrap',
         height: 1,
-        title: 'Fair Launch, KTDIP3, BIP324, Open-Entry & Hardening v1–v4',
-        titleTr: 'Adil Başlangıç, KTDIP3, BIP324, Açık Katılım ve Hardening v1–v4',
-        desc: '0 premine, deterministic KTDIP3 v2 BLS PoP (mnmeta), BIP324 P2P v2, Live PoL 3x, 4,200:250:10 VRF (100-blk maturity), ProUpReg cooldown, permanent 0-KRISTA Open-Entry, and 2/3 BFT LLMQ.',
-        descTr: '0 ön madencilik, deterministik KTDIP3 v2 BLS PoP (mnmeta), BIP324 P2P v2, Canlı PoL 3x, 4.200:250:10 VRF (100-blok olgunluk), ProUpReg bekleme, kalıcı 0-KRISTA Açık Katılım ve 2/3 BFT LLMQ.'
+        title: 'BASE_NETWORK: Fair Launch, KTDIP3, BIP324, Adaptive PoW & KTIP-0015',
+        titleTr: 'BASE_NETWORK: Adil Başlangıç, KTDIP3, BIP324, Uyarlanabilir PoW ve KTIP-0015',
+        desc: '0 premine, deterministic KTDIP3 v2 BLS PoP, BIP324 P2P v2, permanent 0-KRISTA Free Entry (15–19 bit Adaptive PoW), OP_RETURN <"KTBRN"> zero-UTXO protocol burns, KTIP-0015 rewarddb accrued ledger (4.20 KRISTA auto-flush), and 2/3 BFT LLMQ.',
+        descTr: '0 ön madencilik, deterministik KTDIP3 v2 BLS PoP, BIP324 P2P v2, kalıcı 0-KRISTA Ücretsiz Katılım (15–19 bit Uyarlanabilir PoW), OP_RETURN <"KTBRN"> zero-UTXO protokol yakımları, KTIP-0015 rewarddb birikimli ödül defteri (4,20 KRISTA otomatik ödeme) ve 2/3 BFT LLMQ.'
       },
       {
         id: 'model_d',
         height: 200,
-        title: 'Option A Model D, PoMBL v12 & PoBLS (#200)',
-        titleTr: 'Seçenek A Model D, PoMBL v12 ve PoBLS (#200)',
-        desc: '15+1 committee (8 MN / 2 CL / 5 Open PoW; thr 8), Equal-Pay 60%/15 (4.00%), 10% MN, PoS 17%/3%, 17-Algo 3-Perm v12 (4,080), ≥55% MN VRF floor (V5), Dynamic 2/3 BFT LLMQ (4/5–11/15), and Developer Treasury governance.',
-        descTr: '15+1 komite (8 MN / 2 CL / 5 Açık PoW; eşik 8), Eşit Ücret %60/15 (%4,00), %10 MN, PoS %17/%3, 17-Algo 3-Perm v12 (4.080), ≥%55 MN VRF tabanı (V5), Dinamik 2/3 BFT LLMQ (4/5–11/15) ve Hazine yönetişimi.'
+        title: 'KTIP-0016 Role Separation & Model D (50/30/20 • PoMBL v12 • PoBLS)',
+        titleTr: 'KTIP-0016 Rol Ayrımı ve Model D (50/30/20 • PoMBL v12 • PoBLS)',
+        desc: '10-seat miner committee (6 Coin-Lock + 4 Free Entry; MNs excluded; thr 5→3), Equal-Pay 30%/10 (3.00%/seat), 50% MN share (40% lag-1 KTLQ Signer LLMQ + 10% Passive MN), 20% Producer (PoS 17%+3% Coord), ADAM_MN_COORD_V6, 240-blk epoch treasury, and 3-index consolidated upgrades.',
+        descTr: '10 koltuklu madenci komitesi (6 Coin-Lock + 4 Ücretsiz Katılım; MN hariç; eşik 5→3), Eşit Ücret %30/10 (%3,00/koltuk), %50 MN payı (%40 gecikmeli KTLQ İmzalayıcı LLMQ + %10 Pasif MN), %20 Üretici (PoS %17+%3 Koord), ADAM_MN_COORD_V6, 240-blok dönem hazinesi ve 3 çekirdek yükseltme indeksi.'
       },
       {
         id: 'stake_maturity_v2',
         height: 601,
         title: 'PoS 600-Confirmation Staking Maturity',
         titleTr: 'PoS 600-Onay Staking Olgunluğu',
-        desc: 'First PoS coinstakes meeting UPGRADE_STAKE_MIN_DEPTH_V2 (activated at #200) reach 600-block maturity window, enabling full PoS/PoW hybrid block alternation.',
-        descTr: '#200. blokta aktifleşen UPGRADE_STAKE_MIN_DEPTH_V2 sonrası 600-blok olgunluğa ulaşan ilk çıktılarla tam PoS/PoW hibrit blok üretimi başlar.'
+        desc: 'First PoS coinstakes meeting 600-block minimum stake maturity (enabled inside UPGRADE_MODELD @ #200), activating full PoS/PoW hybrid block alternation.',
+        descTr: '#200. bloktaki UPGRADE_MODELD kapsamında devreye alınan 600-blok minimum stake olgunluğuna ulaşan ilk çıktılarla tam PoS/PoW hibrit blok üretimi başlar.'
       },
       {
         id: 'bootstrap_limit',
         height: 2500,
         title: 'ADAM Bootstrap Window Completion',
         titleTr: 'ADAM Başlangıç Penceresi Tamamlanması',
-        desc: 'nAdamBootstrapLimit (2,500) concludes initial bootstrap allowances with full validator queue saturation and 240-key / 15-bit Zero-Coin Sybil enforcement.',
-        descTr: 'nAdamBootstrapLimit (2.500) ilk başlangıç toleransını tamamlar; 240 anahtarlı / 15-bit Zero-Coin Sybil koruması tam kapasiteyle sürer.'
+        desc: 'nAdamBootstrapLimit (2,500) concludes initial bootstrap allowances while 15–19 bit Adaptive Zero-Coin PoW (256-miner cap) and 250-KRISTA Coin-Lock governance continue.',
+        descTr: 'nAdamBootstrapLimit (2.500) ilk başlangıç toleransını tamamlar; 15–19 bit Uyarlanabilir Zero-Coin PoW (256 madenci kapasitesi) ve 250-KRISTA Coin-Lock yönetişimi sürer.'
       },
       {
         id: 'phase_d',
@@ -174,6 +174,8 @@ export default defineEventHandler(async (event) => {
       powBlocksRecent: status.powBlocksRecent,
       activeMnCount,
       bip324PeersCount,
+      rewardLedger: status.rewardLedger || null,
+      pendingEpochTreasury: status.pendingEpochTreasury || 0,
       modelDSplitsCurrent: calculateModelDSplits(currentHeight, undefined, activeMnCount),
       modelDSplitsFull: calculateModelDSplits(Math.max(MODEL_D_ACTIVATION_HEIGHT, currentHeight), undefined, activeMnCount),
       blockSeries,

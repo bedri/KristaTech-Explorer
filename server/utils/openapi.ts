@@ -13,9 +13,9 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
     openapi: '3.1.0',
     info: {
       title: 'KristaTech (KRISTA) Blockchain Explorer API',
-      version: '2.1.0',
+      version: '2.3.0',
       description:
-        'Public REST & Server-Sent Events (SSE) API for the KristaTech (KRISTA) hybrid PoW/PoS ADAM (15+1 Balanced Model D) blockchain, supporting wallets, exchanges, validator monitors, MESCAL Taproot contracts, and supply trackers.'
+        'Public REST & Server-Sent Events (SSE) API for the KristaTech (KRISTA) hybrid PoW/PoS ADAM (KTIP-0016 10-seat Model D 50/30/20 + KTIP-0015 rewarddb) blockchain, supporting wallets (Base58, SegWit kt1q..., Taproot kt1p...), exchanges, validator monitors, MESCAL Taproot contracts, and supply trackers.'
     },
     servers: [
       {
@@ -94,7 +94,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       '/api/richlist': {
         get: {
           tags: ['Supply / Trackers'],
-          summary: 'Top UTXO holders, Developer Treasury, and official KTburn ledger',
+          summary: 'Top UTXO holders, Developer Treasury (240-blk epoch), OP_RETURN <"KTBRN"> zero-UTXO burns, legacy KTburn ledger, and KTIP-0015 rewardLedger',
           parameters: [
             {
               name: 'limit',
@@ -121,7 +121,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       '/api/search': {
         get: {
           tags: ['Chain Telemetry'],
-          summary: 'Smart search resolver for block height, block/tx hash, address, Taproot address, 66-hex validator pubkey, or 96-hex BLS12-381 operator pubkey',
+          summary: 'Smart search resolver for block height, block/tx hash, Base58 or SegWit (kt1q...) address, Taproot (kt1p...) address, 66-hex validator pubkey, or 96-hex BLS12-381 operator pubkey',
           parameters: [
             {
               name: 'q',
@@ -153,7 +153,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       '/api/block/{id}': {
         get: {
           tags: ['Ledger'],
-          summary: 'Full block details by height or 64-hex hash, including ADAM committee & reward split',
+          summary: 'Full block details by height or 64-hex hash, including ADAM committee, KTIP-0016 reward split, KTIP-0015 rewardLedger credits, and lag-1 KTLQ receipt flag',
           parameters: [
             { name: 'id', in: 'path', required: true, schema: { type: 'string' } }
           ],
@@ -280,7 +280,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       '/api/address/{id}': {
         get: {
           tags: ['Wallet / Address'],
-          summary: 'Combined address overview: balance, history, top 100 UTXOs, validator membership, and produced blocks',
+          summary: 'Combined address overview (Base58, SegWit kt1q...,Taproot kt1p...): balance, history, top 100 UTXOs, validator membership, produced blocks, and live KTIP-0015 accruedReward',
           parameters: [
             { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
             { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
@@ -297,7 +297,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       '/api/address/{id}/balance': {
         get: {
           tags: ['Wallet / Address'],
-          summary: 'Fast address balance breakdown (spendable, timelocked, total, satoshis, and optional mempool delta)',
+          summary: 'Fast address balance breakdown (spendable, timelocked, total, satoshis, live accruedReward, and optional mempool delta)',
           parameters: [
             { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
             { name: 'includeMempool', in: 'query', schema: { type: 'boolean', default: true } }
@@ -376,7 +376,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       '/api/validators': {
         get: {
           tags: ['Consensus & Validators'],
-          summary: 'Active ADAM validator pool, Dual-Track quotas, deterministic KTDIP3 Masternodes (BLS12-381, PoSe), Fair VRF weights, and LLMQ Quorum',
+          summary: 'Active ADAM validator pool, KTIP-0016 3-tier role separation (10-seat 6 CL + 4 Free), live getadammininginfo Adaptive PoW telemetry, deterministic KTDIP3 Masternodes (BLS12-381, PoSe), ADAM_MN_COORD_V6, and LLMQ Quorum',
           responses: {
             '200': { description: 'Validator pool telemetry' },
             '500': { description: 'Failed to fetch validator pool' }

@@ -1,7 +1,13 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '~/composables/useI18n'
-import { calculateModelDSplits, getAdamTrackSpec, getDynamicLlmqSpec } from '~/utils/protocol'
+import {
+  calculateEpochBaseTreasuryPayout,
+  calculateModelDSplits,
+  calculatePendingEpochTreasury,
+  getAdamTrackSpec,
+  getDynamicLlmqSpec
+} from '~/utils/protocol'
 import { formatBytes, formatCoins, formatHashrate, formatNumber } from '~/utils/formatters'
 
 const { locale, t } = useI18n()
@@ -19,6 +25,13 @@ watch(
 )
 const simLlmqSpec = computed(() => getDynamicLlmqSpec(Math.max(0, Number(simActiveMns.value) || 0)))
 const simTrackSpec = computed(() => getAdamTrackSpec(Math.max(0, Number(simHeight.value) || 0)))
+const simEpochTreasury = computed(() => {
+  const h = Math.max(0, Number(simHeight.value) || 0)
+  return {
+    payout: calculateEpochBaseTreasuryPayout(h),
+    pending: calculatePendingEpochTreasury(h)
+  }
+})
 const simSplits = computed(() =>
   calculateModelDSplits(
     Math.max(0, Number(simHeight.value) || 0),
@@ -282,6 +295,13 @@ const volumeBars = computed(() => {
         <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
           <div class="text-amber-700 dark:text-amber-300 font-semibold">Treasury (7%)</div>
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.treasury, 4) }}</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">
+            {{
+              simEpochTreasury.payout > 0
+                ? `240-Blk Epoch Payout: ${formatNumber(simEpochTreasury.payout, 2)}`
+                : `Epoch Accrued: ${formatNumber(simEpochTreasury.pending, 2)} (every 240)`
+            }}
+          </div>
         </div>
         <div class="p-3.5 rounded-xl bg-brand-blue/10 border border-brand-blue/20">
           <div class="text-brand-blue font-semibold">Passive MN ({{ simHeight >= 200 ? '10%' : '0%' }})</div>
@@ -298,16 +318,16 @@ const volumeBars = computed(() => {
         </div>
         <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
           <div class="text-emerald-700 dark:text-emerald-300 font-semibold">
-            LLMQ ({{ simHeight >= 200 ? '10%' : '0%' }})
+            LLMQ ({{ simHeight >= 200 ? '40%' : '0%' }})
           </div>
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.llmqTotal, 4) }}</div>
           <div v-if="simHeight >= 200" class="text-[10px] text-slate-500 mt-0.5">
-            LLMQ {{ simLlmqSpec.threshold }}/{{ simLlmqSpec.size }} • {{ simSplits.llmqPerSigner }}/signer
+            LLMQ {{ simLlmqSpec.threshold }}/{{ simLlmqSpec.size }} • {{ simSplits.llmqPerSigner }}/signer (lag-1 KTLQ)
           </div>
         </div>
         <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20">
           <div class="text-sky-700 dark:text-sky-300 font-semibold">
-            {{ simSplits.committeeSeats || 15 }} Seat Pool ({{ simHeight >= 200 ? '60%' : '0%' }})
+            {{ simSplits.committeeSeats || 10 }} Seat Pool ({{ simHeight >= 200 ? '30%' : '0%' }})
           </div>
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.committeeTotal, 4) }}</div>
           <div class="text-[10px] text-slate-500 mt-0.5">
@@ -319,29 +339,29 @@ const volumeBars = computed(() => {
       <!-- Simulated Consensus Parameters Strip -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] pt-1">
         <div class="px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-          <span class="font-bold text-slate-700 dark:text-slate-200">Track Quotas:</span>
+          <span class="font-bold text-slate-700 dark:text-slate-200">Miner Committee:</span>
           <span class="ml-1.5 text-slate-600 dark:text-slate-300 font-mono">
             {{
               simHeight >= 200
-                ? `${simTrackSpec.masternodeQuota} MN + ${simTrackSpec.coinLockQuota} CL + ${simTrackSpec.openPowQuota} Open PoW (3 Funded + 2 Zero-Coin) • thr ${simTrackSpec.threshold}`
+                ? `${simTrackSpec.committeeSize} Seats (${simTrackSpec.coinLockQuota} Coin-Lock + ${simTrackSpec.openPowQuota} Free Entry; MNs excluded) • thr ${simTrackSpec.threshold}→${simTrackSpec.minRelaxedThreshold}`
                 : 'Bootstrap X11KVS PoW (#0–#199)'
             }}
           </span>
         </div>
         <div class="px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10">
-          <span class="font-bold text-slate-700 dark:text-slate-200">Coordinator VRF:</span>
+          <span class="font-bold text-slate-700 dark:text-slate-200">PoBLS Coord &amp; Ledger:</span>
           <span class="ml-1.5 text-slate-600 dark:text-slate-300 font-mono">
             {{
               simHeight >= 200
-                ? '4,200:250:10 • ≥55% MN Floor (11×Non-MN > 9×MN, V5) • 100-blk maturity'
-                : 'Balanced Model D @ #200 (V5 ≥55% MN Floor)'
+                ? `ADAM_MN_COORD_V6 (MN Uniform, 100-blk mat., 45s fallback) • Auto-Flush @ ${simSplits.flushThreshold} KRISTA`
+                : `Model D @ #200 • rewarddb Flush @ ${simSplits.flushThreshold} KRISTA`
             }}
           </span>
         </div>
         <div class="px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-white/5 border border-slate-200 dark:border-white/10">
           <span class="font-bold text-slate-700 dark:text-slate-200">Stake Min Depth:</span>
           <span class="ml-1.5 text-slate-600 dark:text-slate-300 font-mono">
-            {{ simHeight >= 601 ? '600 blocks (V2 @ #200; mature @ #601+)' : simHeight >= 200 ? '600 blocks (V2 @ #200; maturing until #601)' : 'Inactive (< #200)' }}
+            {{ simHeight >= 601 ? '600 blocks (UPGRADE_MODELD @ #200; mature @ #601+)' : simHeight >= 200 ? '600 blocks (UPGRADE_MODELD @ #200; maturing until #601)' : 'Inactive (< #200)' }}
           </span>
         </div>
       </div>

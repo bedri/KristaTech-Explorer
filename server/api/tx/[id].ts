@@ -1,8 +1,12 @@
 import { callRpc } from '../../utils/rpc'
 import { dbGet, dbQuery, isBurnAddress } from '../../utils/db'
 import { setCacheControl } from '../../utils/api'
-import { decodeKtdip3ProTxAsm, decodeOpReturnAsm } from '../../../app/utils/formatters'
-import { maskPeerAddr } from '../../../app/utils/protocol'
+import {
+  decodeKtdip3ProTxAsm,
+  decodeOpReturnAsm,
+  decodeProtocolOpReturnAsm
+} from '../../../app/utils/formatters'
+import { isProtocolBurnScript, maskPeerAddr } from '../../../app/utils/protocol'
 
 const ZERO_COIN_SENTINEL_TXID = '0000000000000000000000000000000000000000000000000000000000000001'
 
@@ -103,6 +107,10 @@ export default defineEventHandler(async (event) => {
         o.script_type === 'nulldata' || o.address === 'OP_RETURN'
           ? decodeOpReturnAsm(scriptAsm)
           : null
+      const protocolOpReturn =
+        o.script_type === 'nulldata' || o.address === 'OP_RETURN'
+          ? decodeProtocolOpReturnAsm(scriptAsm)
+          : null
       const proTxDecoded =
         o.script_type === 'nulldata' || o.address === 'OP_RETURN'
           ? decodeKtdip3ProTxAsm(scriptAsm)
@@ -117,12 +125,16 @@ export default defineEventHandler(async (event) => {
         }
       }
 
+      const isProtoBurn = (o.amount || 0) > 0 && isProtocolBurnScript(scriptHex, scriptAsm)
+
       enrichedVout.push({
         ...o,
         script_asm: scriptAsm,
         script_hex: scriptHex,
-        isBurn: isBurnAddress(o.address),
+        isBurn: isBurnAddress(o.address) || isProtoBurn,
+        isProtocolBurn: isProtoBurn,
         opReturnDecoded,
+        protocolOpReturn,
         proTxDecoded,
         mescalDecompiled
       })

@@ -9,10 +9,14 @@ import {
   BoundedTtlCache,
   fromSatoshi,
   isValidAddressParam,
+  normalizeAmount,
   setCacheControl,
+  SPECIAL_ADDRESS_LABELS,
   toSatoshi
 } from '../../../utils/api'
+import { callRpc } from '../../../utils/rpc'
 import { getCachedMempoolSummary } from '../../mempool'
+import { isSegwitAddress, isTaprootAddress } from '../../../../app/utils/protocol'
 
 const balanceCache = new BoundedTtlCache<any>(3000, 300)
 
@@ -84,16 +88,37 @@ export default defineEventHandler(async (event) => {
 
       const unconfirmedDeltaSats = unconfirmedReceivedSats - unconfirmedSentSats
 
+      let accruedReward: any = null
+      if (!SPECIAL_ADDRESS_LABELS.has(address)) {
+        try {
+          const ar = await callRpc('getaccruedreward', [address])
+          if (ar && typeof ar === 'object' && ar.hasEntry) {
+            accruedReward = {
+              hasEntry: true,
+              balance: normalizeAmount(ar.balance),
+              flushThreshold: normalizeAmount(ar.flushThreshold),
+              progressPct: Math.round((Number(ar.progressPct) || 0) * 100) / 100,
+              eligibleForNextFlush: Boolean(ar.eligibleForNextFlush)
+            }
+          }
+        } catch (_) {
+          accruedReward = null
+        }
+      }
+
       return {
         success: true,
         address,
         currentHeight,
         isBurnAddress: isBurnAddress(address),
         isTreasuryAddress: address === TREASURY_ADDRESS,
-        isTaprootAddress: /^(kt|tk|rt)1p[ac-hj-np-z02-9]{58}$/.test(address),
+        isSegwitAddress: isSegwitAddress(address),
+        isTaprootAddress: isTaprootAddress(address),
         balance: fromSatoshi(balanceSats),
         spendableBalance: fromSatoshi(spendableSats),
         lockedBalance: fromSatoshi(lockedSats),
+        accruedBalance: accruedReward?.balance ?? 0,
+        accruedReward,
         balanceSatoshis: balanceSats,
         spendableSatoshis: spendableSats,
         lockedSatoshis: lockedSats,

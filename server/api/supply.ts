@@ -37,6 +37,15 @@ export default defineEventHandler(async (event) => {
       totalSupply: status.totalSupply,
       circulatingSupply: status.circulatingSupply,
       lockedValidatorSupply: status.lockedValidatorSupply,
+      pendingEpochTreasury: status.pendingEpochTreasury ?? 0,
+      rewardLedger: status.rewardLedger
+        ? {
+            active: status.rewardLedger.active,
+            totalAccrued: status.rewardLedger.totalAccrued,
+            accountCount: status.rewardLedger.accountCount,
+            flushThreshold: status.rewardLedger.flushThreshold
+          }
+        : null,
       burnedSupply: status.burnedSupply,
       currentSubsidy: status.currentSubsidy,
       premine: 0

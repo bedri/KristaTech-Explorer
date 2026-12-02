@@ -5,7 +5,8 @@ import { getValidatorPoolData } from '../validators'
 import {
   MODEL_D_ACTIVATION_HEIGHT,
   calculateBlockSubsidy,
-  classifyBlockRewardOutputs
+  classifyBlockRewardOutputs,
+  isLlmqReceiptScript
 } from '../../../app/utils/protocol'
 
 function normalizeAmount(val: number | null | undefined): number {
@@ -90,12 +91,14 @@ export default defineEventHandler(async (event) => {
 
     // 4. Build reward distribution breakdown from the reward transaction
     let rewardOutputs: any[] = []
+    let hasLlmqReceipt = false
     if (block.height > 0 && Array.isArray(block.tx) && block.tx.length > 0) {
       const rewardTxid = block.isProofOfStake && block.tx.length > 1 ? block.tx[1] : block.tx[0]
       const rawRewardOuts = await dbQuery(
-        'SELECT n, address, amount, script_type FROM vout WHERE txid = ? ORDER BY n ASC',
+        'SELECT n, address, amount, script_type, script_asm, script_hex FROM vout WHERE txid = ? ORDER BY n ASC',
         [rewardTxid]
       )
+      hasLlmqReceipt = (rawRewardOuts || []).some((o: any) => isLlmqReceiptScript(o.script_asm))
 
       const solvedCommitteeAddrs = new Set<string>()
       if (Array.isArray(block.vAdamMiners) && Array.isArray(block.vAdamSolutions)) {
@@ -111,7 +114,7 @@ export default defineEventHandler(async (event) => {
         }
       }
 
-      // Under UPGRADE_FAIRNESS (Height 1), Model D 10% LLMQ rewards in block H pay prevBlock (H-1) signers (1-block lag).
+      // Under KTIP-0016 Model D (Height 200+), 40% LLMQ rewards in block H pay prevBlock (H-1) signers (1-block lag KTLQ).
       const prevLlmqSignerAddrs = new Set<string>()
       if (block.height >= MODEL_D_ACTIVATION_HEIGHT) {
         try {
@@ -146,7 +149,10 @@ export default defineEventHandler(async (event) => {
         .map((o: any) => ({
           n: o.n,
           address: o.address,
-          amount: normalizeAmount(o.amount)
+          amount: normalizeAmount(o.amount),
+          scriptType: o.script_type || null,
+          scriptAsm: o.script_asm || null,
+          scriptHex: o.script_hex || null
         }))
 
       const solvedCount = Array.isArray(block.vAdamSolutions)
@@ -161,6 +167,7 @@ export default defineEventHandler(async (event) => {
         solvedSeatCount: solvedCount,
         prevLlmqSignerAddrs,
         activeMnCount,
+        rewardLedgerActive: block.height >= 1,
         treasuryAddress: TREASURY_ADDRESS,
         isBurnAddress
       })
@@ -204,8 +211,10 @@ export default defineEventHandler(async (event) => {
         adamSeatAlgos: block.adamSeatAlgos || null,
         vQuorumSig: block.vQuorumSig || null,
         adamQuorumSigners: block.adamQuorumSigners || null,
+        hasLlmqReceipt,
         validatorTracks,
-        rewardOutputs
+        rewardOutputs,
+        rewardLedger: block.rewardLedger || null
       },
       rawBlock: block,
       transactions

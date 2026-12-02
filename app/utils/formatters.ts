@@ -200,3 +200,60 @@ export function decodeKtdip3ProTxAsm(asm: string | undefined | null): Ktdip3ProT
     payloadBytes: payloadHex.length / 2
   }
 }
+
+export interface ProtocolOpReturnDecoded {
+  kind: 'ktbrn' | 'ktlq' | 'witness_commitment'
+  tag: string
+  label: string
+  labelTr: string
+  payloadBytes: number
+  dataHex: string
+}
+
+export function decodeProtocolOpReturnAsm(
+  asm: string | undefined | null
+): ProtocolOpReturnDecoded | null {
+  if (!asm || !asm.includes('OP_RETURN')) return null
+  const parts = asm.trim().split(/\s+/)
+  const idx = parts.indexOf('OP_RETURN')
+  if (idx === -1 || idx + 1 >= parts.length) return null
+
+  const payloadHex = parts.slice(idx + 1).join('').toLowerCase()
+  if (!payloadHex || payloadHex.length % 2 !== 0 || !/^[0-9a-f]+$/.test(payloadHex)) {
+    return null
+  }
+
+  const payloadBytes = payloadHex.length / 2
+  if (payloadHex === '4b5442524e') {
+    return {
+      kind: 'ktbrn',
+      tag: 'KTBRN',
+      label: 'Protocol Burn (KTBRN Zero-UTXO)',
+      labelTr: 'Protokol Yakımı (KTBRN Zero-UTXO)',
+      payloadBytes,
+      dataHex: payloadHex
+    }
+  }
+  if (payloadHex.startsWith('4b544c51') && payloadHex.length > 8) {
+    return {
+      kind: 'ktlq',
+      tag: 'KTLQ',
+      label: 'LLMQ Lag-1 Quorum Receipt (KTLQ)',
+      labelTr: 'LLMQ Lag-1 Kuorum Makbuzu (KTLQ)',
+      payloadBytes,
+      dataHex: payloadHex
+    }
+  }
+  if (payloadHex.startsWith('aa21a9ed') && payloadHex.length >= 72) {
+    return {
+      kind: 'witness_commitment',
+      tag: 'BIP-141',
+      label: 'SegWit Witness Commitment (BIP-141)',
+      labelTr: 'SegWit Tanık Taahhüdü (BIP-141)',
+      payloadBytes,
+      dataHex: payloadHex
+    }
+  }
+
+  return null
+}

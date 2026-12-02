@@ -82,6 +82,8 @@ function rewardRoleLabel(role) {
       return t('roleLlmq')
     case 'committee':
       return t('roleCommittee')
+    case 'reward_flush':
+      return t('roleRewardFlush')
     case 'treasury':
       return t('roleTreasury')
     case 'protocol_burn':
@@ -103,6 +105,8 @@ function rewardRoleClass(role) {
       return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 border-emerald-500/20'
     case 'committee':
       return 'bg-sky-500/10 text-sky-600 dark:text-sky-300 border-sky-500/20'
+    case 'reward_flush':
+      return 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/20'
     case 'treasury':
       return 'bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/20'
     case 'protocol_burn':
@@ -302,7 +306,7 @@ function copyToClipboard(text, label = 'Content') {
               {{ solvedSeatsCount }} / {{ committeeSeats.length }} {{ t('seatSolved') }}
             </span>
             <span class="px-2.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-400 text-xs font-semibold">
-              {{ result.block.height >= 200 ? 'Balanced Model D / ADAM v2 (15+1 • PoBLS + 2/3 BFT LLMQ)' : result.block.version >= 12 ? 'PoMBL (v12 17-Algo 3-Perm)' : t('activeConsensus') }}
+              {{ result.block.height >= 200 ? 'Model D / KTIP-0016 (10-Seat • 50/30/20 • PoBLS + 2/3 BFT LLMQ)' : result.block.version >= 12 ? 'PoMBL (v12 17-Algo 3-Perm)' : t('activeConsensus') }}
             </span>
           </div>
         </div>
@@ -468,12 +472,49 @@ function copyToClipboard(text, label = 'Content') {
                 <span class="inline-block px-2 py-0.5 rounded border font-semibold text-[11px]" :class="rewardRoleClass(ro.role)">
                   {{ rewardRoleLabel(ro.role) }}
                 </span>
-                <NuxtLink :to="`/address/${ro.address}`" class="block font-mono text-slate-700 dark:text-slate-300 hover:text-brand-salmon truncate">
+                <span v-if="ro.address === 'OP_RETURN'" class="block font-mono text-orange-600 dark:text-orange-300 truncate">
+                  OP_RETURN &lt;"KTBRN"&gt;
+                </span>
+                <NuxtLink v-else :to="`/address/${ro.address}`" class="block font-mono text-slate-700 dark:text-slate-300 hover:text-brand-salmon truncate">
                   {{ ro.address }}
                 </NuxtLink>
               </div>
               <span class="font-bold text-slate-800 dark:text-white shrink-0">
                 {{ formatCoins(ro.amount) }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- KTIP-0015 Deterministic Accrued Reward Credits (rewarddb) -->
+        <div
+          v-if="result.block.rewardLedger?.credits?.length > 0"
+          class="border-t border-slate-200/60 dark:border-white/5 pt-4 space-y-3"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+              <UIcon name="i-heroicons-banknotes" class="w-4 h-4 text-emerald-500" aria-hidden="true" />
+              {{ t('rewardLedgerCredits') }}
+            </h3>
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-500">
+              <span>Credited: <strong class="text-emerald-600 dark:text-emerald-400">{{ formatCoins(result.block.rewardLedger.creditedTotal, 4) }}</strong></span>
+              <span>• Auto-Flush: <strong>{{ formatCoins(result.block.rewardLedger.flushThreshold, 2) }}</strong></span>
+              <span v-if="result.block.rewardLedger.flushedOutputs > 0">
+                • Flushed: <strong>{{ result.block.rewardLedger.flushedOutputs }} ({{ formatCoins(result.block.rewardLedger.flushedOutputsTotal, 4) }})</strong>
+              </span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+            <div
+              v-for="(cr, crIdx) in result.block.rewardLedger.credits"
+              :key="`cr-${crIdx}-${cr.address}`"
+              class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs"
+            >
+              <NuxtLink :to="`/address/${cr.address}`" class="font-mono text-slate-700 dark:text-slate-300 hover:text-brand-salmon truncate">
+                {{ cr.address }}
+              </NuxtLink>
+              <span class="font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                +{{ formatCoins(cr.amount, 4) }}
               </span>
             </div>
           </div>
@@ -503,7 +544,10 @@ function copyToClipboard(text, label = 'Content') {
               <span class="inline-block px-2 py-0.5 rounded border font-semibold text-[11px]" :class="rewardRoleClass(ro.role)">
                 {{ rewardRoleLabel(ro.role) }}
               </span>
-              <NuxtLink :to="`/address/${ro.address}`" class="block font-mono text-slate-700 dark:text-slate-300 hover:text-brand-salmon truncate">
+              <span v-if="ro.address === 'OP_RETURN'" class="block font-mono text-orange-600 dark:text-orange-300 truncate">
+                OP_RETURN &lt;"KTBRN"&gt;
+              </span>
+              <NuxtLink v-else :to="`/address/${ro.address}`" class="block font-mono text-slate-700 dark:text-slate-300 hover:text-brand-salmon truncate">
                 {{ ro.address }}
               </NuxtLink>
             </div>

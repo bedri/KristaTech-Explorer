@@ -41,7 +41,7 @@ const endpoints = [
   {
     method: 'GET',
     path: '/api/supply',
-    desc: 'Full JSON supply report (total, circulating, locked collateral, burned, subsidy).',
+    desc: 'Full JSON supply report (total, circulating, locked collateral, burned, subsidy, pendingEpochTreasury, and KTIP-0015 rewardLedger summary).',
     category: 'Supply / Trackers'
   },
   {
@@ -59,7 +59,7 @@ const endpoints = [
   {
     method: 'GET',
     path: '/api/richlist?limit=25',
-    desc: 'Top UTXO holders, Developer Treasury, and official KTburn ledger.',
+    desc: 'Top UTXO holders (Base58, SegWit kt1q..., Taproot kt1p...), Developer Treasury (240-blk epoch), OP_RETURN <"KTBRN"> zero-UTXO burns, legacy KTburn ledger, and KTIP-0015 rewardLedger.',
     category: 'Supply / Trackers'
   },
   {
@@ -71,13 +71,13 @@ const endpoints = [
   {
     method: 'GET',
     path: '/api/block/1',
-    desc: 'Full block details by height or 64-hex block hash, including ADAM committee & reward split.',
+    desc: 'Full block details by height or 64-hex block hash, including ADAM committee, KTIP-0016 reward split, KTIP-0015 rewardLedger credits, and lag-1 "KTLQ" receipt flag.',
     category: 'Ledger'
   },
   {
     method: 'GET',
     path: '/api/transactions?page=1&limit=10&type=all',
-    desc: 'Paginated transaction stream filterable by standard, rewards, coin_lock, pow_lock, zerocoin_pow, protx (KTDIP3), burn, contract.',
+    desc: 'Paginated transaction stream filterable by standard, rewards, coin_lock, zerocoin_pow, protx (KTDIP3), burn (KTBRN/KTburn), contract (historical pow_lock also accepted).',
     category: 'Ledger'
   },
   {
@@ -91,13 +91,13 @@ const endpoints = [
   {
     method: 'GET',
     path: `/api/address/${SAMPLE_ADDR}`,
-    desc: 'Combined address overview: balance, history, top 100 UTXOs, validator membership, and produced blocks.',
+    desc: 'Combined address overview (Base58, SegWit kt1q..., Taproot kt1p...): balance, history, top 100 UTXOs, validator membership, produced blocks, and live KTIP-0015 accruedReward (getaccruedreward).',
     category: 'Wallet / Address'
   },
   {
     method: 'GET',
     path: `/api/address/${SAMPLE_ADDR}/balance?includeMempool=true`,
-    desc: 'Fast balance check returning spendable, timelocked, satoshi integers, and optional mempool delta.',
+    desc: 'Fast balance check for Base58 / SegWit / Taproot addresses returning spendable, timelocked, satoshi integers, live accruedReward, and optional mempool delta.',
     category: 'Wallet / Address'
   },
   {
@@ -138,7 +138,7 @@ const endpoints = [
   {
     method: 'GET',
     path: '/api/validators',
-    desc: 'Active ADAM validator pool, Dual-Track quotas (Balanced Model D 8/2/5, 60%/15 = 4.00%), KTDIP3 Masternodes (BLS12-381, PoSe), 4,200:250:10 VRF (≥55% MN floor, ADAM_FAIR_COORD_V5), and Dynamic 2/3 BFT LLMQ (4/5–11/15).',
+    desc: 'Active ADAM validator pool, KTIP-0016 3-tier role separation (10-seat 6 Coin-Lock + 4 Free Entry @ 30%/10 = 3.00%, 50% MN share), live getadammininginfo Adaptive PoW telemetry, ADAM_MN_COORD_V6, KTDIP3 Masternodes (BLS12-381, PoSe), and Dynamic 2/3 BFT LLMQ (4/5–11/15).',
     category: 'Consensus & Validators'
   },
   {

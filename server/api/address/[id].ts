@@ -5,26 +5,19 @@ import {
   normalizeTaprootAddress,
   TREASURY_ADDRESS
 } from '../../utils/db'
-import { setCacheControl } from '../../utils/api'
+import {
+  isValidAddressParam,
+  normalizeAmount,
+  setCacheControl,
+  SPECIAL_ADDRESS_LABELS
+} from '../../utils/api'
+import { callRpc } from '../../utils/rpc'
 import { getValidatorPoolData } from '../validators'
-import { calculateBlockSubsidy } from '../../../app/utils/protocol'
-
-const SPECIAL_ADDRESS_LABELS = new Set([
-  'Genesis',
-  'Coinbase',
-  'Nonstandard',
-  'Pubkey-output',
-  'Zero-Coin PoW',
-  'OP_RETURN',
-  'Coinstake-Marker',
-  'MESCAL-Contract'
-])
-
-function isValidAddressParam(addr: string): boolean {
-  if (SPECIAL_ADDRESS_LABELS.has(addr)) return true
-  if (/^(kt|tk|rt)1p[ac-hj-np-z02-9]{58}$/.test(addr)) return true
-  return /^[1-9A-HJ-NP-Za-km-z]{33,36}$/.test(addr)
-}
+import {
+  calculateBlockSubsidy,
+  isSegwitAddress,
+  isTaprootAddress
+} from '../../../app/utils/protocol'
 
 function toSatoshi(amount: number | null | undefined): number {
   return Math.round((amount || 0) * 1e8)
@@ -223,6 +216,28 @@ export default defineEventHandler(async (event) => {
       isCoordinator: b.adam_coordinator === address
     }))
 
+    let accruedReward: any = null
+    if (!SPECIAL_ADDRESS_LABELS.has(address)) {
+      try {
+        const ar = await callRpc('getaccruedreward', [address])
+        if (ar && typeof ar === 'object' && ar.hasEntry) {
+          accruedReward = {
+            hasEntry: true,
+            balance: normalizeAmount(ar.balance),
+            flushThreshold: normalizeAmount(ar.flushThreshold),
+            progressPct: Math.round((Number(ar.progressPct) || 0) * 100) / 100,
+            firstCreditHeight: ar.firstCreditHeight ?? 0,
+            lastCreditHeight: ar.lastCreditHeight ?? 0,
+            blocksSinceLastCredit: ar.blocksSinceLastCredit ?? 0,
+            blocksUntilInactivityFlush: ar.blocksUntilInactivityFlush ?? 0,
+            eligibleForNextFlush: Boolean(ar.eligibleForNextFlush)
+          }
+        }
+      } catch (_) {
+        accruedReward = null
+      }
+    }
+
     setCacheControl(event, 5, 5)
 
     return {
@@ -231,7 +246,9 @@ export default defineEventHandler(async (event) => {
       currentHeight,
       isBurnAddress: isBurnAddress(address),
       isTreasuryAddress: address === TREASURY_ADDRESS,
-      isTaprootAddress: /^(kt|tk|rt)1p[ac-hj-np-z02-9]{58}$/.test(address),
+      isSegwitAddress: isSegwitAddress(address),
+      isTaprootAddress: isTaprootAddress(address),
+      accruedReward,
       balance,
       lockedBalance,
       maxLockHeight: lockedRow?.max_lock_height || null,

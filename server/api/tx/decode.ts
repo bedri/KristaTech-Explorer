@@ -2,7 +2,8 @@ import { callRpc, validateRawTxHex } from '../../utils/rpc'
 import { isBurnAddress, normalizeTaprootAddress } from '../../utils/db'
 import { apiError, normalizeAmount, setCacheControl } from '../../utils/api'
 import { isContentLengthExceeded } from '../../utils/security'
-import { decodeOpReturnAsm } from '../../../app/utils/formatters'
+import { decodeOpReturnAsm, decodeProtocolOpReturnAsm } from '../../../app/utils/formatters'
+import { isProtocolBurnScript } from '../../../app/utils/protocol'
 
 export default defineEventHandler(async (event) => {
   setCacheControl(event, 0)
@@ -38,16 +39,21 @@ export default defineEventHandler(async (event) => {
           const normalizedAddresses = rawAddresses.map((a) => normalizeTaprootAddress(a))
           const primaryAddr = normalizedAddresses[0] || null
           const scriptAsm = out?.scriptPubKey?.asm || null
+          const scriptHex = out?.scriptPubKey?.hex || null
           const scriptType = out?.scriptPubKey?.type || 'nonstandard'
+          const amountVal = normalizeAmount(out?.value)
+          const isProtoBurn = amountVal > 0 && isProtocolBurnScript(scriptHex, scriptAsm)
           return {
-            value: normalizeAmount(out?.value),
+            value: amountVal,
             n: out?.n ?? 0,
             scriptPubKey: {
               ...(out?.scriptPubKey || {}),
               addresses: normalizedAddresses.length > 0 ? normalizedAddresses : undefined
             },
-            isBurn: isBurnAddress(primaryAddr),
-            opReturnDecoded: scriptType === 'nulldata' ? decodeOpReturnAsm(scriptAsm) : null
+            isBurn: isBurnAddress(primaryAddr) || isProtoBurn,
+            isProtocolBurn: isProtoBurn,
+            opReturnDecoded: scriptType === 'nulldata' ? decodeOpReturnAsm(scriptAsm) : null,
+            protocolOpReturn: scriptType === 'nulldata' ? decodeProtocolOpReturnAsm(scriptAsm) : null
           }
         })
       : []

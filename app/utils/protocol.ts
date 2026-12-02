@@ -12,7 +12,9 @@ export interface MilestoneInfo {
 
 export interface CoordinatorWeightSummary {
   isModelD: boolean
-  vrfVersion: 'ADAM_FAIR_COORD_V5' | 'ADAM_FAIR_COORD_V4'
+  vrfVersion: 'ADAM_MN_COORD_V6'
+  mode: 'mn_uniform' | 'cold_start_fallback'
+  fallbackTimeoutSecs: number
   mnFloorPct: number
   mnFloorCondition: string
   vrfKeyMaturityBlocks: number
@@ -46,6 +48,7 @@ export interface AdamTrackSpec {
   openPowQuota: number
   zeroCoinMaxSeats: number
   threshold: number
+  minRelaxedThreshold: number
   committeePoolPct: number
   perSeatNetPct: number
 }
@@ -54,54 +57,83 @@ export const TARGET_BLOCK_TIME_SECONDS = 30
 export const DECAY_INTERVAL_BLOCKS = 259200
 export const MODEL_D_ACTIVATION_HEIGHT = 200
 export const STAKE_MATURITY_V2_HEIGHT = 601
-export const ADAM_COORD_WEIGHT_MASTERNODE = 4200
-export const ADAM_COORD_WEIGHT_COIN_LOCK = 250
-export const ADAM_COORD_WEIGHT_POW_LOCK = 10
-export const ADAM_MASTERNODE_TRACK_QUOTA = 7
-export const ADAM_COIN_LOCK_TRACK_QUOTA = 1
-export const ADAM_OPEN_POW_TRACK_QUOTA = 3
-export const ADAM_COMMITTEE_SIZE = 11
-export const ADAM_MODELD_MASTERNODE_TRACK_QUOTA = 8
-export const ADAM_MODELD_COIN_LOCK_TRACK_QUOTA = 2
-export const ADAM_MODELD_OPEN_POW_TRACK_QUOTA = 5
-export const ADAM_MODELD_ZERO_COIN_OPEN_SEATS = 2
-export const ADAM_MODELD_COMMITTEE_SIZE = 15
+export const TREASURY_PAYOUT_INTERVAL_BLOCKS = 240
+export const ADAM_MODELD_MASTERNODE_TRACK_QUOTA = 0
+export const ADAM_MODELD_COIN_LOCK_TRACK_QUOTA = 6
+export const ADAM_MODELD_FREE_TRACK_QUOTA = 4
+export const ADAM_MODELD_OPEN_POW_TRACK_QUOTA = 4
+export const ADAM_MODELD_ZERO_COIN_OPEN_SEATS = 4
+export const ADAM_MODELD_COMMITTEE_SIZE = 10
+export const ADAM_MODELD_THRESHOLD = 5
+export const ADAM_MODELD_MIN_RELAXED_THRESHOLD = 3
+export const LLMQ_FALLBACK_COIN_LOCK_CAP = 2
+export const ADAM_FALLBACK_COORDINATOR_TIMEOUT_SECS = 45
 export const ADAM_VRF_KEY_MATURITY_BLOCKS = 100
 export const ADAM_PUZZLE_ALGO_COUNT = 17
 export const ADAM_V12_PERMUTATION_COUNT = 4080
+export const REWARD_FLUSH_NUMERATOR = 21
+export const REWARD_FLUSH_DENOMINATOR = 85
+export const REWARD_FLUSH_FLOOR_SATS = 1_000_000
+export const REWARD_INACTIVITY_FLUSH_BLOCKS = 2880
+export const REWARD_DUST_PRUNE_BLOCKS = 259200
+export const REWARD_MAX_FLUSHES_PER_BLOCK = 16
+export const PROTOCOL_BURN_SCRIPT_HEX = '6a054b5442524e'
+export const PROTOCOL_BURN_SCRIPT_ASM = 'OP_RETURN 4b5442524e'
 
 /**
- * Returns Bootstrap PoW (< 200) or unified Balanced Model D (15+1 @ #200+) track quotas and thresholds.
+ * Checks whether an output script matches KRISTA UTXO Hygiene `OP_RETURN <"KTBRN">`.
+ */
+export function isProtocolBurnScript(
+  scriptHex?: string | null,
+  scriptAsm?: string | null
+): boolean {
+  const hexNorm = (scriptHex || '').trim().toLowerCase()
+  if (hexNorm === PROTOCOL_BURN_SCRIPT_HEX) return true
+  const asmNorm = (scriptAsm || '').trim().toLowerCase()
+  return asmNorm === 'op_return 4b5442524e'
+}
+
+/**
+ * Checks whether an output script carries a KTIP-0016 lag-1 `"KTLQ"` LLMQ quorum receipt.
+ */
+export function isLlmqReceiptScript(scriptAsm?: string | null): boolean {
+  if (!scriptAsm) return false
+  return /^OP_RETURN\s+4b544c51[0-9a-f]{2,}$/i.test(scriptAsm.trim())
+}
+
+/**
+ * Validates Bech32 SegWit v0 addresses (`kt1q...` / `tk1q...` / `rt1q...`).
+ */
+export function isSegwitAddress(addr?: string | null): boolean {
+  return /^(kt|tk|rt)1q[ac-hj-np-z02-9]{38,58}$/.test((addr || '').trim())
+}
+
+/**
+ * Validates Bech32m Taproot addresses (`kt1p...` / `tk1p...` / `rt1p...`).
+ */
+export function isTaprootAddress(addr?: string | null): boolean {
+  return /^(kt|tk|rt)1p[ac-hj-np-z02-9]{58}$/.test((addr || '').trim())
+}
+
+/**
+ * Returns Bootstrap PoW (< 200) or KTIP-0016 10-seat Model D (6 Coin-Lock + 4 Free Entry @ #200+).
  */
 export function getAdamTrackSpec(height: number): AdamTrackSpec {
   const h = Math.max(0, Math.floor(Number(height) || 0))
-  if (h >= MODEL_D_ACTIVATION_HEIGHT) {
-    return {
-      isModelD: true,
-      isBootstrapPow: false,
-      committeeActive: true,
-      committeeSize: ADAM_MODELD_COMMITTEE_SIZE,
-      masternodeQuota: ADAM_MODELD_MASTERNODE_TRACK_QUOTA,
-      coinLockQuota: ADAM_MODELD_COIN_LOCK_TRACK_QUOTA,
-      openPowQuota: ADAM_MODELD_OPEN_POW_TRACK_QUOTA,
-      zeroCoinMaxSeats: ADAM_MODELD_ZERO_COIN_OPEN_SEATS,
-      threshold: 8,
-      committeePoolPct: 60,
-      perSeatNetPct: 4
-    }
-  }
+  const isModelD = h >= MODEL_D_ACTIVATION_HEIGHT
   return {
-    isModelD: false,
-    isBootstrapPow: true,
-    committeeActive: false,
+    isModelD,
+    isBootstrapPow: !isModelD,
+    committeeActive: isModelD,
     committeeSize: ADAM_MODELD_COMMITTEE_SIZE,
     masternodeQuota: ADAM_MODELD_MASTERNODE_TRACK_QUOTA,
     coinLockQuota: ADAM_MODELD_COIN_LOCK_TRACK_QUOTA,
     openPowQuota: ADAM_MODELD_OPEN_POW_TRACK_QUOTA,
     zeroCoinMaxSeats: ADAM_MODELD_ZERO_COIN_OPEN_SEATS,
-    threshold: 8,
-    committeePoolPct: 60,
-    perSeatNetPct: 4
+    threshold: ADAM_MODELD_THRESHOLD,
+    minRelaxedThreshold: ADAM_MODELD_MIN_RELAXED_THRESHOLD,
+    committeePoolPct: 30,
+    perSeatNetPct: 3
   }
 }
 
@@ -198,18 +230,68 @@ export function calculateTotalSupply(height: number): number {
   return fromSatoshi(totalSats)
 }
 
+/**
+ * Exact KTIP-0015 emission-scaled `rewarddb` auto-flush threshold in KRISTA:
+ * max(0.01 KRISTA, floor(GetBlockValue(max(2, H)) * 21 / 85)) -> 4.20000000 in Period 0.
+ */
+export function calculateRewardFlushThreshold(height: number): number {
+  const effH = !Number.isFinite(height) || height <= 1 ? 2 : Math.floor(height)
+  const period = Math.floor((effH - 2) / DECAY_INTERVAL_BLOCKS)
+  const blockValSats = BigInt(computeDecayedSubsidySats(period))
+  const scaled = (blockValSats * BigInt(REWARD_FLUSH_NUMERATOR)) / BigInt(REWARD_FLUSH_DENOMINATOR)
+  const floor = BigInt(REWARD_FLUSH_FLOOR_SATS)
+  return fromSatoshi(Number(scaled > floor ? scaled : floor))
+}
+
+function sumTreasurySplitSatsRange(startHeight: number, endHeight: number): number {
+  if (endHeight < startHeight || endHeight <= 1) return 0
+  let total = 0n
+  let h = Math.max(2, startHeight)
+  while (h <= endHeight) {
+    const period = Math.floor((h - 2) / DECAY_INTERVAL_BLOCKS)
+    const periodEnd = Math.min(endHeight, 2 + (period + 1) * DECAY_INTERVAL_BLOCKS - 1)
+    const blockValSats = BigInt(computeDecayedSubsidySats(period))
+    const perBlockTreasury = (blockValSats * 7n) / 100n
+    total += perBlockTreasury * BigInt(periodEnd - h + 1)
+    h = periodEnd + 1
+  }
+  return Number(total)
+}
+
+/**
+ * Exact C++ GetEpochBaseTreasuryPayout(nHeight): pays accumulated 7% Base Treasury
+ * once every 240 blocks (Blocks 2..240 -> 284.41 KRISTA, 241..480 -> 285.6 KRISTA, etc.).
+ */
+export function calculateEpochBaseTreasuryPayout(height: number): number {
+  const h = Math.floor(Number(height) || 0)
+  if (h <= 1 || h % TREASURY_PAYOUT_INTERVAL_BLOCKS !== 0) return 0
+  const start = Math.max(2, h - TREASURY_PAYOUT_INTERVAL_BLOCKS + 1)
+  return fromSatoshi(sumTreasurySplitSatsRange(start, h))
+}
+
+/**
+ * Returns 7% Base Treasury accrued since the last 240-block payout boundary (0 on exact boundary).
+ */
+export function calculatePendingEpochTreasury(height: number): number {
+  const h = Math.floor(Number(height) || 0)
+  if (h <= 1 || h % TREASURY_PAYOUT_INTERVAL_BLOCKS === 0) return 0
+  const lastPayout = h - (h % TREASURY_PAYOUT_INTERVAL_BLOCKS)
+  const start = Math.max(2, lastPayout + 1)
+  return fromSatoshi(sumTreasurySplitSatsRange(start, h))
+}
+
 export function buildConsensusInfo(height: number): MilestoneInfo {
   const h = Math.max(0, Math.floor(height || 0))
 
   if (h < MODEL_D_ACTIVATION_HEIGHT) {
     const rem = MODEL_D_ACTIVATION_HEIGHT - h
     return {
-      currentEra: 'Bootstrap PoW',
-      currentEraTr: 'Başlangıç PoW',
+      currentEra: 'Bootstrap PoW (BASE_NETWORK)',
+      currentEraTr: 'Başlangıç PoW (BASE_NETWORK)',
       algorithmLabel: 'Bootstrap PoW • X11KVS',
       nextHeight: MODEL_D_ACTIVATION_HEIGHT,
-      nextLabel: 'Balanced Model D, PoMBL v12 & PoBLS',
-      nextLabelTr: 'Dengeli Model D, PoMBL v12 ve PoBLS',
+      nextLabel: 'UPGRADE_MODELD (10-Seat • 50/30/20 • KTIP-0016)',
+      nextLabelTr: 'UPGRADE_MODELD (10-Koltuk • 50/30/20 • KTIP-0016)',
       progressPct: Math.min(100, Math.round((h / MODEL_D_ACTIVATION_HEIGHT) * 1000) / 10),
       blocksRemaining: rem,
       etaSeconds: rem * TARGET_BLOCK_TIME_SECONDS
@@ -220,9 +302,9 @@ export function buildConsensusInfo(height: number): MilestoneInfo {
     const rem = STAKE_MATURITY_V2_HEIGHT - h
     const span = STAKE_MATURITY_V2_HEIGHT - MODEL_D_ACTIVATION_HEIGHT
     return {
-      currentEra: 'Balanced Model D (PoBLS + 2/3 BFT LLMQ)',
-      currentEraTr: 'Dengeli Model D (PoBLS + 2/3 BFT LLMQ)',
-      algorithmLabel: 'PoMBL v12 • 17-Algo 3-Perm & ≥55% VRF',
+      currentEra: 'Model D (KTIP-0016 50/30/20 • KTIP-0015 rewarddb)',
+      currentEraTr: 'Model D (KTIP-0016 50/30/20 • KTIP-0015 rewarddb)',
+      algorithmLabel: 'Model D • 10-Seat (6 CL + 4 Free) & 2/3 BFT LLMQ',
       nextHeight: STAKE_MATURITY_V2_HEIGHT,
       nextLabel: 'PoS 600-Confirmation Staking Maturity',
       nextLabelTr: 'PoS 600-Onay Staking Olgunluğu',
@@ -237,9 +319,15 @@ export function buildConsensusInfo(height: number): MilestoneInfo {
   const nextHeight = start + DECAY_INTERVAL_BLOCKS
   const rem = nextHeight - h
   return {
-    currentEra: period === 0 ? 'Balanced Model D (PoBLS + 2/3 BFT LLMQ)' : `Balanced Model D • Epoch #${period + 1}`,
-    currentEraTr: period === 0 ? 'Dengeli Model D (PoBLS + 2/3 BFT LLMQ)' : `Dengeli Model D • Dönem #${period + 1}`,
-    algorithmLabel: 'Model D • 15+1 & 4,200:250:10 VRF (≥55% MN)',
+    currentEra:
+      period === 0
+        ? 'Model D (50/30/20 • PoBLS + 2/3 BFT LLMQ)'
+        : `Model D • Epoch #${period + 1}`,
+    currentEraTr:
+      period === 0
+        ? 'Model D (50/30/20 • PoBLS + 2/3 BFT LLMQ)'
+        : `Model D • Dönem #${period + 1}`,
+    algorithmLabel: 'Model D • 10-Seat (6+4) • MN PoBLS & 2/3 LLMQ',
     nextHeight,
     nextLabel: `Emission Decay Epoch #${period + 2} (-2.15%)`,
     nextLabelTr: `Emisyon Azaltım Dönemi #${period + 2} (-%2.15)`,
@@ -252,10 +340,15 @@ export function buildConsensusInfo(height: number): MilestoneInfo {
 export function calculateModelDSplits(height: number, customSubsidy?: number, activeMnCount = 0) {
   const subsidy = customSubsidy !== undefined ? customSubsidy : calculateBlockSubsidy(height)
   const totalSats = toSatoshi(subsidy)
+  const epochTreasuryPayout = customSubsidy !== undefined ? 0 : calculateEpochBaseTreasuryPayout(height)
+  const flushThreshold = calculateRewardFlushThreshold(height)
+
   if (totalSats <= 0) {
     return {
       subsidy: 0,
       treasury: 0,
+      epochTreasuryPayout,
+      flushThreshold,
       netPool: 0,
       passiveMn: 0,
       producer: 0,
@@ -280,6 +373,8 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
     return {
       subsidy: fromSatoshi(totalSats),
       treasury: fromSatoshi(treasurySats),
+      epochTreasuryPayout,
+      flushThreshold,
       netPool: fromSatoshi(netPoolSats),
       passiveMn: 0,
       producer: fromSatoshi(netPoolSats),
@@ -297,11 +392,11 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
     }
   }
 
-  // UPGRADE_FAIRNESS Option A Model D: 10% Passive MN, 10% Signer-Only LLMQ, 60% Equal-Pay Committee (15 seats), 20% Producer (PoS 17%+3%)
+  // KTIP-0016 Model D (50/30/20): 10% Passive MN, 40% Signer-Only LLMQ, 30% Equal-Pay Committee (10 seats), 20% Producer (PoS 17%+3%)
   const passiveMnSats = Math.floor((netPoolSats * 10) / 100)
-  const committeeSats = Math.floor((netPoolSats * 60) / 100)
-  const llmqSats = Math.floor((netPoolSats * 10) / 100)
-  const producerSats = netPoolSats - passiveMnSats - committeeSats - llmqSats
+  const llmqSats = Math.floor((netPoolSats * 40) / 100)
+  const committeeSats = Math.floor((netPoolSats * 30) / 100)
+  const producerSats = netPoolSats - passiveMnSats - llmqSats - committeeSats
   const posCoordinatorSats = Math.floor((netPoolSats * 3) / 100)
   const posStakerSats = producerSats - posCoordinatorSats
 
@@ -311,6 +406,8 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
   return {
     subsidy: fromSatoshi(totalSats),
     treasury: fromSatoshi(treasurySats),
+    epochTreasuryPayout,
+    flushThreshold,
     netPool: fromSatoshi(netPoolSats),
     passiveMn: fromSatoshi(passiveMnSats),
     producer: fromSatoshi(producerSats),
@@ -322,17 +419,16 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
     committeeSeats: ADAM_MODELD_COMMITTEE_SIZE,
     committeeTotal: fromSatoshi(committeeSats),
     committeeSeatEach,
-    mnSeatEach: committeeSeatEach,
+    mnSeatEach: 0,
     coinLockSeat: committeeSeatEach,
     openPowSeatEach: committeeSeatEach
   }
 }
 
 /**
- * Computes exact UPGRADE_FAIRNESS Coordinator VRF weights (`4,200 : 250 : 10`, src/adam.cpp:2563-2594):
- * - Balanced Model D (>= 200, ADAM_FAIR_COORD_V5): >= 55% Active MN floor when 11 * sumNonMN > 9 * sumMN
- * - Bootstrap / Pre-Model D (< 200, ADAM_FAIR_COORD_V4): >= 75% Active MN floor when 3 * sumNonMN > sumMN
- * - Zero per-track caps; Hardening v4 enforces 100-block key maturity for VRF eligibility.
+ * Computes KTIP-0016 PoBLS Coordinator selection odds (`ADAM_MN_COORD_V6`, src/adam/adam_election.cpp:252-314):
+ * - Uniform random draw over matured Active Masternodes (100-blk VRF maturity; fallback to all Active MNs).
+ * - Cold-start fallback to Coin-Lock -> Bootstrap -> Free Entry ONLY when 0 Active MNs exist.
  */
 export function calculateCoordinatorWeights(
   counts: {
@@ -348,76 +444,62 @@ export function calculateCoordinatorWeights(
   const eligibleCoinLockSeats = Math.max(0, Math.floor(counts.coin_lock || 0))
   const eligiblePowLockSeats = Math.max(0, Math.floor(counts.pow_lock || 0))
 
-  const sumMn = BigInt(activeMnCount) * BigInt(ADAM_COORD_WEIGHT_MASTERNODE)
-  const sumCl = BigInt(eligibleCoinLockSeats) * BigInt(ADAM_COORD_WEIGHT_COIN_LOCK)
-  const sumPl = BigInt(eligiblePowLockSeats) * BigInt(ADAM_COORD_WEIGHT_POW_LOCK)
-  const sumNonMn = sumCl + sumPl
-
-  const mnFloorApplied = isModelD
-    ? sumMn > 0n && sumNonMn > 0n && 11n * sumNonMn > 9n * sumMn
-    : sumMn > 0n && sumNonMn > 0n && 3n * sumNonMn > sumMn
-
-  let totalMnScaled = sumMn
-  let totalClScaled = sumCl
-  let totalPlScaled = sumPl
-  let effectiveMnWeightEach = activeMnCount > 0 ? ADAM_COORD_WEIGHT_MASTERNODE : 0
-
-  if (mnFloorApplied) {
-    if (isModelD) {
-      totalMnScaled = sumMn * 11n * sumNonMn
-      totalClScaled = sumCl * 9n * sumMn
-      totalPlScaled = sumPl * 9n * sumMn
-      effectiveMnWeightEach = Math.round((((11 / 9) * Number(sumNonMn)) / activeMnCount) * 100) / 100
-    } else {
-      totalMnScaled = sumMn * 3n * sumNonMn
-      totalClScaled = sumCl * sumMn
-      totalPlScaled = sumPl * sumMn
-      effectiveMnWeightEach = Math.round(((3 * Number(sumNonMn)) / activeMnCount) * 100) / 100
+  if (activeMnCount > 0) {
+    return {
+      isModelD,
+      vrfVersion: 'ADAM_MN_COORD_V6',
+      mode: 'mn_uniform',
+      fallbackTimeoutSecs: ADAM_FALLBACK_COORDINATOR_TIMEOUT_SECS,
+      mnFloorPct: 100,
+      mnFloorCondition: 'MN-Only Uniform (KTIP-0016)',
+      vrfKeyMaturityBlocks: ADAM_VRF_KEY_MATURITY_BLOCKS,
+      mnWeightEach: 1,
+      effectiveMnWeightEach: 1,
+      coinLockWeightEach: 0,
+      powLockWeightEach: 0,
+      activeMnCount,
+      eligibleCoinLockSeats,
+      eligiblePowLockSeats,
+      totalMnWeight: activeMnCount,
+      totalCoinLockWeight: 0,
+      totalPowLockWeight: 0,
+      totalPoolWeight: activeMnCount,
+      mnSharePct: 100,
+      coinLockSharePct: 0,
+      powLockSharePct: 0,
+      perMnSeatPct: Math.round(10000 / activeMnCount) / 100,
+      perCoinLockSeatPct: 0,
+      perPowLockSeatPct: 0,
+      mnFloorApplied: false
     }
   }
 
-  const totalScaled = totalMnScaled + totalClScaled + totalPlScaled
-  const pctScaled = (part: bigint) => {
-    if (totalScaled <= 0n) return 0
-    const basisPoints = (part * 10000n + totalScaled / 2n) / totalScaled
-    return Number(basisPoints) / 100
-  }
-
-  const perSeatPct = (count: number, trackScaled: bigint) => {
-    if (count <= 0 || totalScaled <= 0n) return 0
-    const eachScaled = trackScaled / BigInt(count)
-    const basisPoints = (eachScaled * 10000n + totalScaled / 2n) / totalScaled
-    return Number(basisPoints) / 100
-  }
-
-  const totalMnWeight = activeMnCount * effectiveMnWeightEach
-  const totalCoinLockWeight = Number(sumCl)
-  const totalPowLockWeight = Number(sumPl)
-
   return {
     isModelD,
-    vrfVersion: isModelD ? 'ADAM_FAIR_COORD_V5' : 'ADAM_FAIR_COORD_V4',
-    mnFloorPct: isModelD ? 55 : 75,
-    mnFloorCondition: isModelD ? '11×Non-MN > 9×MN' : '3×Non-MN > MN',
+    vrfVersion: 'ADAM_MN_COORD_V6',
+    mode: 'cold_start_fallback',
+    fallbackTimeoutSecs: ADAM_FALLBACK_COORDINATOR_TIMEOUT_SECS,
+    mnFloorPct: 100,
+    mnFloorCondition: 'Cold-Start Miner Fallback (0 MNs)',
     vrfKeyMaturityBlocks: ADAM_VRF_KEY_MATURITY_BLOCKS,
-    mnWeightEach: ADAM_COORD_WEIGHT_MASTERNODE,
-    effectiveMnWeightEach,
-    coinLockWeightEach: ADAM_COORD_WEIGHT_COIN_LOCK,
-    powLockWeightEach: ADAM_COORD_WEIGHT_POW_LOCK,
-    activeMnCount,
+    mnWeightEach: 1,
+    effectiveMnWeightEach: 0,
+    coinLockWeightEach: eligibleCoinLockSeats > 0 ? 1 : 0,
+    powLockWeightEach: 0,
+    activeMnCount: 0,
     eligibleCoinLockSeats,
     eligiblePowLockSeats,
-    totalMnWeight: Math.round(totalMnWeight * 100) / 100,
-    totalCoinLockWeight,
-    totalPowLockWeight,
-    totalPoolWeight: Math.round((totalMnWeight + totalCoinLockWeight + totalPowLockWeight) * 100) / 100,
-    mnSharePct: pctScaled(totalMnScaled),
-    coinLockSharePct: pctScaled(totalClScaled),
-    powLockSharePct: pctScaled(totalPlScaled),
-    perMnSeatPct: perSeatPct(activeMnCount, totalMnScaled),
-    perCoinLockSeatPct: perSeatPct(eligibleCoinLockSeats, totalClScaled),
-    perPowLockSeatPct: perSeatPct(eligiblePowLockSeats, totalPlScaled),
-    mnFloorApplied
+    totalMnWeight: 0,
+    totalCoinLockWeight: eligibleCoinLockSeats,
+    totalPowLockWeight: 0,
+    totalPoolWeight: eligibleCoinLockSeats,
+    mnSharePct: 0,
+    coinLockSharePct: eligibleCoinLockSeats > 0 ? 100 : 0,
+    powLockSharePct: 0,
+    perMnSeatPct: 0,
+    perCoinLockSeatPct: eligibleCoinLockSeats > 0 ? Math.round(10000 / eligibleCoinLockSeats) / 100 : 0,
+    perPowLockSeatPct: 0,
+    mnFloorApplied: false
   }
 }
 
@@ -458,8 +540,8 @@ export function detectSearchQueryType(raw: string): DetectedQueryType {
   if (/^[0-9a-fA-F]{64}$/.test(q)) return 'hash'
   if (/^(02|03)[0-9a-fA-F]{64}$/.test(q)) return 'pubkey'
   if (/^[0-9a-fA-F]{96}$/.test(q)) return 'bls_pubkey'
-  if (/^(kt|tk|rt)1p[ac-hj-np-z02-9]{58}$/.test(q)) return 'taproot'
-  if (/^[1-9A-HJ-NP-Za-km-z]{33,36}$/.test(q)) return 'address'
+  if (isTaprootAddress(q)) return 'taproot'
+  if (isSegwitAddress(q) || /^[1-9A-HJ-NP-Za-km-z]{33,36}$/.test(q)) return 'address'
   return 'unknown'
 }
 
@@ -498,6 +580,9 @@ export interface RewardOutputClassificationInput {
   n: number
   address: string
   amount: number
+  scriptType?: string | null
+  scriptAsm?: string | null
+  scriptHex?: string | null
 }
 
 export interface RewardOutputClassificationContext {
@@ -508,12 +593,13 @@ export interface RewardOutputClassificationContext {
   solvedSeatCount?: number
   prevLlmqSignerAddrs?: Set<string>
   activeMnCount?: number
+  rewardLedgerActive?: boolean
   treasuryAddress: string
   isBurnAddress: (addr: string) => boolean
 }
 
 /**
- * Classifies coinbase/coinstake vout entries according to C++ FillBlockPayee order and UPGRADE_FAIRNESS splits.
+ * Classifies coinbase/coinstake vout entries according to C++ FillBlockPayee order, KTIP-0015 rewarddb flushes, and KTIP-0016 splits.
  */
 export function classifyBlockRewardOutputs(
   outputs: RewardOutputClassificationInput[],
@@ -523,15 +609,21 @@ export function classifyBlockRewardOutputs(
   if (positive.length === 0) return []
 
   const splits = calculateModelDSplits(ctx.height, undefined, ctx.activeMnCount ?? 0)
+  const subsidySats = toSatoshi(splits.subsidy)
   const passiveMnSats = toSatoshi(splits.passiveMn)
   const llmqSignerSats = toSatoshi(splits.llmqPerSigner)
   const committeeSeatSats = toSatoshi(splits.committeeSeatEach)
   const posCoordSats = toSatoshi(splits.posCoordinator)
+  const ledgerActive = ctx.rewardLedgerActive !== undefined ? ctx.rewardLedgerActive : ctx.height >= 1
 
   const near = (sats: number, target: number, tol = 25) =>
     target > 0 && Math.abs(sats - target) <= tol
 
-  // Count how many non-treasury, non-burn payouts exist after producer/staker in Balanced Model D
+  const stakerBaseOut = ctx.isProofOfStake ? positive.find((o) => o.n === 1) : undefined
+  const stakerAddr = stakerBaseOut?.address || ''
+  let stakerSplitEnded = false
+
+  // Count how many non-treasury, non-burn payouts exist after producer/staker in Model D
   const solvedCountHint = ctx.solvedSeatCount ?? (ctx.solvedCommitteeAddrs?.size || 0)
   let remainingCommitteeSlots = solvedCountHint
   let assignedPassiveMn = false
@@ -540,8 +632,9 @@ export function classifyBlockRewardOutputs(
   // Find last consensus payee index (before trailing Treasury & Protocol Burn outputs)
   let lastConsensusIdx = -1
   for (let i = positive.length - 1; i >= 0; i--) {
-    const addr = positive[i]!.address || ''
-    if (addr !== ctx.treasuryAddress && !ctx.isBurnAddress(addr)) {
+    const out = positive[i]!
+    const addr = out.address || ''
+    if (addr !== ctx.treasuryAddress && !ctx.isBurnAddress(addr) && !isProtocolBurnScript(out.scriptHex, out.scriptAsm)) {
       lastConsensusIdx = i
       break
     }
@@ -552,7 +645,7 @@ export function classifyBlockRewardOutputs(
     const sats = toSatoshi(out.amount)
     let role = 'miner_reward'
 
-    if (ctx.isBurnAddress(addr)) {
+    if (ctx.isBurnAddress(addr) || isProtocolBurnScript(out.scriptHex, out.scriptAsm)) {
       return { ...out, role: 'protocol_burn' }
     }
     if (addr === ctx.treasuryAddress) {
@@ -566,6 +659,17 @@ export function classifyBlockRewardOutputs(
       if (ctx.isProofOfStake && out.n === 1) {
         return { ...out, role: 'staker' }
       }
+      if (ctx.isProofOfStake && out.n > 1) {
+        if (!stakerSplitEnded && Boolean(stakerAddr) && addr === stakerAddr && sats > subsidySats) {
+          return { ...out, role: 'staker' }
+        }
+        stakerSplitEnded = true
+      }
+
+      if (ledgerActive) {
+        return { ...out, role: 'reward_flush' }
+      }
+
       if (
         ctx.isProofOfStake &&
         !assignedPosCoord &&
@@ -602,6 +706,10 @@ export function classifyBlockRewardOutputs(
       role = !assignedPassiveMn ? 'masternode' : 'committee'
       if (!assignedPassiveMn) assignedPassiveMn = true
       return { ...out, role }
+    }
+
+    if (ledgerActive && ((!ctx.isProofOfStake && out.n > 0) || (ctx.isProofOfStake && out.n > 1 && !(Boolean(stakerAddr) && addr === stakerAddr && sats > subsidySats)))) {
+      return { ...out, role: 'reward_flush' }
     }
 
     return { ...out, role }

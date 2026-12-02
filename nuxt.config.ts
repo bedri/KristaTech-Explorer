@@ -12,7 +12,7 @@ export default defineNuxtConfig({
         {
           name: 'description',
           content:
-            'Real-time KristaTech (KRISTA) blockchain explorer: Balanced Model D (15+1 • 8+2+5 • 5/10/60/25 @ #200), 4,200:250:10 Proportional VRF (≥55% MN floor), KTDIP3 & Hardening v4 2/3 BFT dynamic LLMQ (4/5–11/15), BIP324 P2P v2, MESCAL v2 Taproot & BIP174 PSBT smart contracts.'
+            'Real-time KristaTech (KRISTA) v2.3.0.0 blockchain explorer: KTIP-0016 Model D (10-seat 6 Coin-Lock + 4 Free Entry • 50/30/20 @ #200), KTIP-0015 rewarddb accrued ledger, OP_RETURN KTBRN zero-UTXO burns, ADAM_MN_COORD_V6, KTDIP3 & 2/3 BFT dynamic LLMQ (4/5–11/15), BIP324 P2P v2, SegWit/Taproot & MESCAL v2 smart contracts.'
         }
       ],
       link: [{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=2' }]
