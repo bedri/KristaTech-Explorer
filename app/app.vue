@@ -17,7 +17,9 @@ const { data: liveStatus, refresh: refreshLiveStatus } = await useFetch('/api/st
 
 const colorMode = useColorMode()
 function toggleColorMode() {
-  colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark'
+  const next = colorMode.value === 'dark' ? 'light' : 'dark'
+  const systemTheme = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  colorMode.preference = next === systemTheme ? 'system' : next
 }
 
 const navItems = computed(() => [
@@ -305,10 +307,14 @@ onUnmounted(() => {
               <button
                 type="button"
                 @click="toggleColorMode"
-                class="flex items-center justify-center w-10 h-10 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-gray-200 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer"
-                aria-label="Toggle color theme"
+                class="theme-toggle-btn relative flex items-center justify-center w-10 h-10 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20 text-slate-600 hover:text-slate-900 dark:text-gray-200 dark:hover:text-white transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue cursor-pointer overflow-hidden"
               >
-                <UIcon :name="colorMode.value === 'dark' ? 'i-heroicons-sun' : 'i-heroicons-moon'" class="w-5 h-5" aria-hidden="true" />
+                <span class="sr-only dark:hidden">Switch to dark theme</span>
+                <span class="sr-only hidden dark:inline">Switch to light theme</span>
+                <span class="relative inline-flex items-center justify-center w-5 h-5" aria-hidden="true">
+                  <UIcon name="i-heroicons-sun" class="theme-toggle-icon theme-toggle-sun w-5 h-5" />
+                  <UIcon name="i-heroicons-moon" class="theme-toggle-icon theme-toggle-moon w-5 h-5" />
+                </span>
               </button>
 
               <!-- Language Selector -->
@@ -318,7 +324,7 @@ onUnmounted(() => {
                   @click.stop="isLangOpen = !isLangOpen"
                   :aria-expanded="isLangOpen ? 'true' : 'false'"
                   aria-controls="explorer-lang-menu"
-                  class="flex items-center gap-1.5 px-2.5 h-10 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200 text-xs sm:text-sm font-medium transition-all cursor-pointer"
+                  class="flex items-center gap-1.5 px-2.5 h-10 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20 text-slate-700 dark:text-gray-200 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer"
                 >
                   <span class="text-base leading-none" aria-hidden="true">{{ currentLanguage.flag }}</span>
                   <span class="hidden sm:inline">{{ currentLanguage.code.toUpperCase() }}</span>
@@ -352,7 +358,7 @@ onUnmounted(() => {
                 @click="isMobileMenuOpen = !isMobileMenuOpen"
                 :aria-expanded="isMobileMenuOpen ? 'true' : 'false'"
                 aria-controls="explorer-primary-menu"
-                class="xl:hidden inline-flex items-center gap-1.5 px-3 h-10 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-gray-200 text-xs font-semibold cursor-pointer"
+                class="xl:hidden inline-flex items-center gap-1.5 px-3 h-10 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20 text-slate-700 dark:text-gray-200 text-xs font-semibold transition-colors duration-200 cursor-pointer"
               >
                 <UIcon :name="isMobileMenuOpen ? 'i-heroicons-x-mark' : 'i-heroicons-bars-3'" aria-hidden="true" class="w-5 h-5" />
                 <span>{{ t('navMenu') }}</span>
