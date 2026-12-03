@@ -490,6 +490,30 @@ onUnmounted(() => {
               Website ↗
             </a>
             <a
+              href="https://wallet.kristalteknoloji.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hover:text-brand-blue transition-colors"
+            >
+              Wallet ↗
+            </a>
+            <a
+              href="https://mescal.kristalteknoloji.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hover:text-brand-blue transition-colors"
+            >
+              MESCAL ↗
+            </a>
+            <a
+              href="https://treasury.kristalteknoloji.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hover:text-brand-blue transition-colors"
+            >
+              Treasury ↗
+            </a>
+            <a
               href="https://github.com/bedri/KristaTech-KRISTA"
               target="_blank"
               rel="noopener noreferrer"
