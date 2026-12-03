@@ -12,9 +12,11 @@ echo "=== KristaTech Explorer Database Clean & Reindex Script ==="
 echo "1. Stopping $APP_NAME on PM2..."
 pm2 stop "$APP_NAME" >/dev/null 2>&1 || true
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Ensure no lingering KristaTech-Explorer node preview process holds the database open
-pkill -f "/home/bedri/KristaTech-Explorer/.*/nuxt preview" 2>/dev/null || true
-pkill -f "/home/bedri/KristaTech-Explorer/.output/server/index.mjs" 2>/dev/null || true
+pkill -f "$SCRIPT_DIR/.*/nuxt preview" 2>/dev/null || true
+pkill -f "$SCRIPT_DIR/.output/server/index.mjs" 2>/dev/null || true
 sleep 1
 
 # 2. Delete the old database files (including WAL and SHM files)

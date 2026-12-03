@@ -34,35 +34,45 @@ export function isApiRequestPath(rawUrl: string): boolean {
   return normalizeRequestPath(rawUrl).startsWith('/api/')
 }
 
+export function isTrustedProxyIp(ip: string): boolean {
+  const clean = (ip || '').trim()
+  const norm = clean.startsWith('::ffff:') ? clean.slice(7) : clean
+  if (norm === '127.0.0.1' || norm === '::1') return true
+  if (norm.startsWith('10.') || norm.startsWith('192.168.')) return true
+  return /^172\.(1[6-9]|2\d|3[0-1])\./.test(norm)
+}
+
 export function resolveClientIp(input: {
   xRealIp?: string | null
   xForwardedFor?: string | null
   remoteAddress?: string | null
 }): { ip: string; isDirectLoopback: boolean } {
-  const realIp = String(input?.xRealIp || '').trim()
-  if (realIp) {
-    return {
-      ip: realIp,
-      isDirectLoopback: false
-    }
-  }
-
-  const xff = String(input?.xForwardedFor || '').trim()
-  if (xff) {
-    const parts = xff
-      .split(',')
-      .map((p) => p.trim())
-      .filter(Boolean)
-    if (parts.length > 0) {
-      // Take the rightmost peer appended by our trusted reverse proxy rather than client-forged index 0
+  const remote = String(input?.remoteAddress || '').trim() || '127.0.0.1'
+  if (isTrustedProxyIp(remote)) {
+    const realIp = String(input?.xRealIp || '').trim()
+    if (realIp) {
       return {
-        ip: parts[parts.length - 1]!,
+        ip: realIp,
         isDirectLoopback: false
+      }
+    }
+
+    const xff = String(input?.xForwardedFor || '').trim()
+    if (xff) {
+      const parts = xff
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean)
+      if (parts.length > 0) {
+        // Take the rightmost peer appended by our trusted reverse proxy rather than client-forged index 0
+        return {
+          ip: parts[parts.length - 1]!,
+          isDirectLoopback: false
+        }
       }
     }
   }
 
-  const remote = String(input?.remoteAddress || '').trim() || '127.0.0.1'
   return {
     ip: remote,
     isDirectLoopback: isLoopbackIp(remote)

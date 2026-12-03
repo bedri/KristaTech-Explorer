@@ -3,7 +3,7 @@ module.exports = {
     {
       name: 'krista-explorer',
       script: '.output/server/index.mjs',
-      cwd: '/home/bedri/KristaTech-Explorer',
+      cwd: __dirname,
       env: {
         NODE_ENV: 'production',
         PORT: '27799',

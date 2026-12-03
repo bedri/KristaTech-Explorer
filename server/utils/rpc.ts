@@ -108,7 +108,9 @@ export async function broadcastRawTransaction(rawHex: string): Promise<string> {
       'Content-Type': 'text/plain;',
       Authorization: `Basic ${auth}`
     },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    timeout: 15_000,
+    retry: 0
   })) as any
 
   if (response?.error) {
@@ -135,7 +137,15 @@ export function assertAllowedRpcMethod(method: string, params: any[] = []): void
   }
 }
 
+const CONF_CACHE_TTL_MS = 30_000
+let cachedConf: Record<string, string> | null = null
+let cachedConfExpiresAt = 0
+
 function readKristaConf(): Record<string, string> {
+  const now = Date.now()
+  if (cachedConf && now < cachedConfExpiresAt) {
+    return cachedConf
+  }
   const confPath = path.join(os.homedir(), '.kristatech', 'kristatech.conf')
   const result: Record<string, string> = {}
   try {
@@ -155,6 +165,8 @@ function readKristaConf(): Record<string, string> {
   } catch (err) {
     console.error('Failed to read kristatech.conf:', err)
   }
+  cachedConf = result
+  cachedConfExpiresAt = now + CONF_CACHE_TTL_MS
   return result
 }
 
@@ -162,7 +174,7 @@ export function getRpcConnectionInfo(config: any): RpcConnectionInfo {
   const conf = readKristaConf()
 
   const host = config.rpcHost || conf.rpcconnect || '127.0.0.1'
-  const port = conf.rpcport || config.rpcPort || '27998'
+  const port = conf.rpcport || config.rpcPort || '27979'
   const url = `http://${host}:${port}/`
 
   const rpcUser = conf.rpcuser || config.rpcUser
@@ -218,7 +230,9 @@ export async function callRpc(method: string, params: any[] = []): Promise<any> 
         'Content-Type': 'text/plain;',
         'Authorization': `Basic ${auth}`
       },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      timeout: 15_000,
+      retry: 0
     }) as any
 
     if (response?.error) {
@@ -256,7 +270,9 @@ export async function callRpcBatch(requests: { method: string; params?: any[] }[
         'Content-Type': 'text/plain;',
         'Authorization': `Basic ${auth}`
       },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      timeout: 15_000,
+      retry: 0
     }) as any[]
 
     if (!Array.isArray(response)) {
