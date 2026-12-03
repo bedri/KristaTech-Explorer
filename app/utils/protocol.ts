@@ -51,6 +51,9 @@ export interface AdamTrackSpec {
   minRelaxedThreshold: number
   committeePoolPct: number
   perSeatNetPct: number
+  llmqEffectivePct: number
+  llmqRampTargetMns: number
+  llmqRampActive: boolean
 }
 
 export const TARGET_BLOCK_TIME_SECONDS = 30
@@ -59,13 +62,15 @@ export const MODEL_D_ACTIVATION_HEIGHT = 200
 export const STAKE_MATURITY_V2_HEIGHT = 601
 export const TREASURY_PAYOUT_INTERVAL_BLOCKS = 240
 export const ADAM_MODELD_MASTERNODE_TRACK_QUOTA = 0
-export const ADAM_MODELD_COIN_LOCK_TRACK_QUOTA = 6
-export const ADAM_MODELD_FREE_TRACK_QUOTA = 4
-export const ADAM_MODELD_OPEN_POW_TRACK_QUOTA = 4
-export const ADAM_MODELD_ZERO_COIN_OPEN_SEATS = 4
+export const ADAM_MODELD_COIN_LOCK_TRACK_QUOTA = 5
+export const ADAM_MODELD_FREE_TRACK_QUOTA = 5
+export const ADAM_MODELD_OPEN_POW_TRACK_QUOTA = 5
+export const ADAM_MODELD_ZERO_COIN_OPEN_SEATS = 5
 export const ADAM_MODELD_COMMITTEE_SIZE = 10
 export const ADAM_MODELD_THRESHOLD = 5
 export const ADAM_MODELD_MIN_RELAXED_THRESHOLD = 3
+export const MODEL_D_LLMQ_RAMP_MNS = 25
+export const MAX_ZEROCOIN_BOOTSTRAP_MINERS_FAIRNESS = 150
 export const LLMQ_FALLBACK_COIN_LOCK_CAP = 2
 export const ADAM_FALLBACK_COORDINATOR_TIMEOUT_SECS = 45
 export const ADAM_VRF_KEY_MATURITY_BLOCKS = 100
@@ -116,11 +121,21 @@ export function isTaprootAddress(addr?: string | null): boolean {
 }
 
 /**
- * Returns Bootstrap PoW (< 200) or KTIP-0016 10-seat Model D (6 Coin-Lock + 4 Free Entry @ #200+).
+ * Returns Bootstrap PoW (< 200) or KTIP-0016 10-seat Model D (5 Coin-Lock + 5 Free Entry @ #200+,
+ * with M < 25 early-MN LLMQ ramp-in shifting unused LLMQ share 1:1 to ADAM miners).
  */
-export function getAdamTrackSpec(height: number): AdamTrackSpec {
+export function getAdamTrackSpec(
+  height: number,
+  activeMnCount = MODEL_D_LLMQ_RAMP_MNS
+): AdamTrackSpec {
   const h = Math.max(0, Math.floor(Number(height) || 0))
   const isModelD = h >= MODEL_D_ACTIVATION_HEIGHT
+  const mCount = Math.max(0, Math.floor(Number(activeMnCount) || 0))
+  const effRampMns = Math.max(1, Math.min(mCount, MODEL_D_LLMQ_RAMP_MNS))
+  const llmqEffectivePct = Math.round(((35 * effRampMns) / MODEL_D_LLMQ_RAMP_MNS) * 100) / 100
+  const committeePoolPct = Math.round((70 - llmqEffectivePct) * 100) / 100
+  const perSeatNetPct = Math.round((committeePoolPct / ADAM_MODELD_COMMITTEE_SIZE) * 1000) / 1000
+
   return {
     isModelD,
     isBootstrapPow: !isModelD,
@@ -132,8 +147,11 @@ export function getAdamTrackSpec(height: number): AdamTrackSpec {
     zeroCoinMaxSeats: ADAM_MODELD_ZERO_COIN_OPEN_SEATS,
     threshold: ADAM_MODELD_THRESHOLD,
     minRelaxedThreshold: ADAM_MODELD_MIN_RELAXED_THRESHOLD,
-    committeePoolPct: 30,
-    perSeatNetPct: 3
+    committeePoolPct,
+    perSeatNetPct,
+    llmqEffectivePct,
+    llmqRampTargetMns: MODEL_D_LLMQ_RAMP_MNS,
+    llmqRampActive: isModelD && mCount < MODEL_D_LLMQ_RAMP_MNS
   }
 }
 
@@ -290,8 +308,8 @@ export function buildConsensusInfo(height: number): MilestoneInfo {
       currentEraTr: 'Başlangıç PoW (BASE_NETWORK)',
       algorithmLabel: 'Bootstrap PoW • X11KVS',
       nextHeight: MODEL_D_ACTIVATION_HEIGHT,
-      nextLabel: 'UPGRADE_MODELD (10-Seat • 50/30/20 • KTIP-0016)',
-      nextLabelTr: 'UPGRADE_MODELD (10-Koltuk • 50/30/20 • KTIP-0016)',
+      nextLabel: 'UPGRADE_MODELD (10-Seat • 45/35/20 • KTIP-0016)',
+      nextLabelTr: 'UPGRADE_MODELD (10-Koltuk • 45/35/20 • KTIP-0016)',
       progressPct: Math.min(100, Math.round((h / MODEL_D_ACTIVATION_HEIGHT) * 1000) / 10),
       blocksRemaining: rem,
       etaSeconds: rem * TARGET_BLOCK_TIME_SECONDS
@@ -302,9 +320,9 @@ export function buildConsensusInfo(height: number): MilestoneInfo {
     const rem = STAKE_MATURITY_V2_HEIGHT - h
     const span = STAKE_MATURITY_V2_HEIGHT - MODEL_D_ACTIVATION_HEIGHT
     return {
-      currentEra: 'Model D (KTIP-0016 50/30/20 • KTIP-0015 rewarddb)',
-      currentEraTr: 'Model D (KTIP-0016 50/30/20 • KTIP-0015 rewarddb)',
-      algorithmLabel: 'Model D • 10-Seat (6 CL + 4 Free) & 2/3 BFT LLMQ',
+      currentEra: 'Model D (KTIP-0016 45/35/20 • KTIP-0015 rewarddb)',
+      currentEraTr: 'Model D (KTIP-0016 45/35/20 • KTIP-0015 rewarddb)',
+      algorithmLabel: 'Model D • 10-Seat (5 CL + 5 Free) & 2/3 BFT LLMQ',
       nextHeight: STAKE_MATURITY_V2_HEIGHT,
       nextLabel: 'PoS 600-Confirmation Staking Maturity',
       nextLabelTr: 'PoS 600-Onay Staking Olgunluğu',
@@ -321,13 +339,13 @@ export function buildConsensusInfo(height: number): MilestoneInfo {
   return {
     currentEra:
       period === 0
-        ? 'Model D (50/30/20 • PoBLS + 2/3 BFT LLMQ)'
+        ? 'Model D (45/35/20 • PoBLS + 2/3 BFT LLMQ)'
         : `Model D • Epoch #${period + 1}`,
     currentEraTr:
       period === 0
-        ? 'Model D (50/30/20 • PoBLS + 2/3 BFT LLMQ)'
+        ? 'Model D (45/35/20 • PoBLS + 2/3 BFT LLMQ)'
         : `Model D • Dönem #${period + 1}`,
-    algorithmLabel: 'Model D • 10-Seat (6+4) • MN PoBLS & 2/3 LLMQ',
+    algorithmLabel: 'Model D • 10-Seat (5+5) • MN PoBLS & 2/3 LLMQ',
     nextHeight,
     nextLabel: `Emission Decay Epoch #${period + 2} (-2.15%)`,
     nextLabelTr: `Emisyon Azaltım Dönemi #${period + 2} (-%2.15)`,
@@ -337,7 +355,11 @@ export function buildConsensusInfo(height: number): MilestoneInfo {
   }
 }
 
-export function calculateModelDSplits(height: number, customSubsidy?: number, activeMnCount = 0) {
+export function calculateModelDSplits(
+  height: number,
+  customSubsidy?: number,
+  activeMnCount = MODEL_D_LLMQ_RAMP_MNS
+) {
   const subsidy = customSubsidy !== undefined ? customSubsidy : calculateBlockSubsidy(height)
   const totalSats = toSatoshi(subsidy)
   const epochTreasuryPayout = customSubsidy !== undefined ? 0 : calculateEpochBaseTreasuryPayout(height)
@@ -357,6 +379,10 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
       llmqTotal: 0,
       llmqPerSigner: 0,
       llmqQuorumSize: 0,
+      llmqEffectivePct: 0,
+      committeeEffectivePct: 0,
+      llmqRampTargetMns: MODEL_D_LLMQ_RAMP_MNS,
+      llmqRampActive: false,
       committeeSeats: 0,
       committeeTotal: 0,
       committeeSeatEach: 0,
@@ -383,6 +409,10 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
       llmqTotal: 0,
       llmqPerSigner: 0,
       llmqQuorumSize: 0,
+      llmqEffectivePct: 0,
+      committeeEffectivePct: 0,
+      llmqRampTargetMns: MODEL_D_LLMQ_RAMP_MNS,
+      llmqRampActive: false,
       committeeSeats: 0,
       committeeTotal: 0,
       committeeSeatEach: 0,
@@ -392,16 +422,26 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
     }
   }
 
-  // KTIP-0016 Model D (50/30/20): 10% Passive MN, 40% Signer-Only LLMQ, 30% Equal-Pay Committee (10 seats), 20% Producer (PoS 17%+3%)
+  // KTIP-0016 v2.3.1 ComputeModelDNetSplits (45/35/20 steady-state with M < 25 early-MN LLMQ ramp-in):
+  // 10% Passive MN, 35% Signer-Only LLMQ scaled by max(1, min(M, 25))/25, unused shifted to 35% ADAM Committee, 20% Producer (PoS 17%+3%).
+  const mCount = Math.max(0, Math.floor(Number(activeMnCount) || 0))
+  const effRampMns = Math.max(1, Math.min(mCount, MODEL_D_LLMQ_RAMP_MNS))
   const passiveMnSats = Math.floor((netPoolSats * 10) / 100)
-  const llmqSats = Math.floor((netPoolSats * 40) / 100)
-  const committeeSats = Math.floor((netPoolSats * 30) / 100)
+  const llmqFullSats = Math.floor((netPoolSats * 35) / 100)
+  const committeeBaseSats = Math.floor((netPoolSats * 35) / 100)
+  const llmqSats =
+    effRampMns >= MODEL_D_LLMQ_RAMP_MNS
+      ? llmqFullSats
+      : Math.floor((llmqFullSats * effRampMns) / MODEL_D_LLMQ_RAMP_MNS)
+  const committeeSats = committeeBaseSats + (llmqFullSats - llmqSats)
   const producerSats = netPoolSats - passiveMnSats - llmqSats - committeeSats
   const posCoordinatorSats = Math.floor((netPoolSats * 3) / 100)
   const posStakerSats = producerSats - posCoordinatorSats
 
-  const llmqSpec = getDynamicLlmqSpec(activeMnCount)
+  const llmqSpec = getDynamicLlmqSpec(mCount)
   const committeeSeatEach = fromSatoshi(Math.floor(committeeSats / ADAM_MODELD_COMMITTEE_SIZE))
+  const llmqEffectivePct = Math.round(((100 * llmqSats) / netPoolSats) * 100) / 100
+  const committeeEffectivePct = Math.round(((100 * committeeSats) / netPoolSats) * 100) / 100
 
   return {
     subsidy: fromSatoshi(totalSats),
@@ -416,6 +456,10 @@ export function calculateModelDSplits(height: number, customSubsidy?: number, ac
     llmqTotal: fromSatoshi(llmqSats),
     llmqPerSigner: fromSatoshi(Math.floor(llmqSats / llmqSpec.size)),
     llmqQuorumSize: llmqSpec.size,
+    llmqEffectivePct,
+    committeeEffectivePct,
+    llmqRampTargetMns: MODEL_D_LLMQ_RAMP_MNS,
+    llmqRampActive: mCount < MODEL_D_LLMQ_RAMP_MNS,
     committeeSeats: ADAM_MODELD_COMMITTEE_SIZE,
     committeeTotal: fromSatoshi(committeeSats),
     committeeSeatEach,

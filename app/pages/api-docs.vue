@@ -138,7 +138,7 @@ const endpoints = [
   {
     method: 'GET',
     path: '/api/validators',
-    desc: 'Active ADAM validator pool, KTIP-0016 3-tier role separation (10-seat 6 Coin-Lock + 4 Free Entry @ 30%/10 = 3.00%, 50% MN share), live getadammininginfo Adaptive PoW telemetry, ADAM_MN_COORD_V6, KTDIP3 Masternodes (BLS12-381, PoSe), and Dynamic 2/3 BFT LLMQ (4/5–11/15).',
+    desc: 'Active ADAM validator pool, KTIP-0016 3-tier role separation (10-seat 5 Coin-Lock + 5 Free Entry @ 35%/10 = 3.50%, 45% MN share with M/25 ramp-in when M < 25), live getadammininginfo Adaptive PoW telemetry, ADAM_MN_COORD_V6, KTDIP3 Masternodes (BLS12-381, PoSe), and Dynamic 2/3 BFT LLMQ (4/5–11/15).',
     category: 'Consensus & Validators'
   },
   {

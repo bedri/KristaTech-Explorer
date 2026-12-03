@@ -114,7 +114,7 @@ export default defineEventHandler(async (event) => {
         }
       }
 
-      // Under KTIP-0016 Model D (Height 200+), 40% LLMQ rewards in block H pay prevBlock (H-1) signers (1-block lag KTLQ).
+      // Under KTIP-0016 Model D (Height 200+), 35% LLMQ rewards (M/25 ramp when M < 25) in block H pay prevBlock (H-1) signers (1-block lag KTLQ).
       const prevLlmqSignerAddrs = new Set<string>()
       if (block.height >= MODEL_D_ACTIVATION_HEIGHT) {
         try {

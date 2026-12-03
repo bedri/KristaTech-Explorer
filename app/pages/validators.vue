@@ -123,7 +123,7 @@ function trackLabel(track) {
       </span>
     </div>
 
-    <!-- KTIP-0016 3-Tier Role Separation Cards (10-Seat Committee: 6 Coin-Lock + 4 Free Entry @ #200+) -->
+    <!-- KTIP-0016 3-Tier Role Separation Cards (10-Seat Committee: 5 Coin-Lock + 5 Free Entry @ #200+) -->
     <div v-if="valData?.quotas" class="grid grid-cols-1 md:grid-cols-3 gap-5">
       <div class="glass-card rounded-xl p-5 space-y-3 border-t-4 border-t-purple-500">
         <div class="flex items-center justify-between gap-2">
@@ -144,7 +144,7 @@ function trackLabel(track) {
           ></div>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.masternode.rewardShareNetPct }}%</strong> (40% LLMQ + 10% Passive + 3% PoS Coord) • Excluded from 10-seat miner committee
+          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.masternode.rewardShareNetPct }}%</strong> ({{ valData.quotas.masternode.llmqPoolNetPct }}% LLMQ{{ valData.quotas.llmqRampActive ? ` [M/${valData.quotas.llmqRampTargetMns} ramp]` : '' }} + 10% Passive + 3% PoS Coord) • Excluded from 10-seat miner committee
         </p>
       </div>
 
@@ -167,7 +167,7 @@ function trackLabel(track) {
           ></div>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.coinLock.rewardShareNetPct }}%</strong> (Equal {{ valData.quotas.coinLock.perSeatNetPct }}% / seat; 6/10)
+          Model D {{ valData.quotas.isModelD ? 'Net Pool' : '(#200+)' }}: <strong>{{ valData.quotas.coinLock.rewardShareNetPct }}%</strong> (Equal {{ valData.quotas.coinLock.perSeatNetPct }}% / seat; 5/10)
           <span v-if="valData.miningInfo?.tracks?.coin_lock" class="block mt-1 font-mono text-[11px] text-amber-700 dark:text-amber-300">
             ~{{ valData.miningInfo.tracks.coin_lock.est_selection_pct }}% / blk • ~{{ formatNumber(valData.miningInfo.tracks.coin_lock.est_daily_krista, 2) }} KRISTA/day
           </span>
@@ -235,7 +235,7 @@ function trackLabel(track) {
           <div>
             <div class="font-bold text-emerald-700 dark:text-emerald-300">Adaptive Zero-Coin PoW</div>
             <div class="text-slate-600 dark:text-slate-300 mt-0.5">
-              Base {{ valData.miningInfo?.adaptive_pow?.zerocoin?.base_bits ?? 15 }} + {{ valData.miningInfo?.adaptive_pow?.zerocoin?.extra_bits ?? 0 }} extra • Pool {{ valData.miningInfo?.adaptive_pow?.zerocoin?.active_pool ?? (valData.summary?.zerocoin_pow || 0) }}/{{ valData.miningInfo?.adaptive_pow?.zerocoin?.pool_cap ?? 256 }}
+              Base {{ valData.miningInfo?.adaptive_pow?.zerocoin?.base_bits ?? 15 }} + {{ valData.miningInfo?.adaptive_pow?.zerocoin?.extra_bits ?? 0 }} extra • Pool {{ valData.miningInfo?.adaptive_pow?.zerocoin?.active_pool ?? (valData.summary?.zerocoin_pow || 0) }}/{{ valData.miningInfo?.adaptive_pow?.zerocoin?.pool_cap ?? 150 }}
             </div>
           </div>
           <div class="text-lg font-extrabold text-emerald-700 dark:text-emerald-300">{{ valData.miningInfo?.adaptive_pow?.zerocoin?.bits ?? 15 }}-bit</div>

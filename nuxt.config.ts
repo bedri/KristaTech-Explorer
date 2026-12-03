@@ -12,7 +12,7 @@ export default defineNuxtConfig({
         {
           name: 'description',
           content:
-            'Real-time KristaTech (KRISTA) v2.3.0.0 blockchain explorer: KTIP-0016 Model D (10-seat 6 Coin-Lock + 4 Free Entry • 50/30/20 @ #200), KTIP-0015 rewarddb accrued ledger, OP_RETURN KTBRN zero-UTXO burns, ADAM_MN_COORD_V6, KTDIP3 & 2/3 BFT dynamic LLMQ (4/5–11/15), BIP324 P2P v2, SegWit/Taproot & MESCAL v2 smart contracts.'
+            'Real-time KristaTech (KRISTA) v2.3.1.0 blockchain explorer: KTIP-0016 Model D (10-seat 5 Coin-Lock + 5 Free Entry • 45/35/20 @ #200 with M < 25 LLMQ ramp-in), KTIP-0015 rewarddb accrued ledger, OP_RETURN KTBRN zero-UTXO burns, ADAM_MN_COORD_V6, KTDIP3 & 2/3 BFT dynamic LLMQ (4/5–11/15), BIP324 P2P v2, SegWit/Taproot & MESCAL v2 smart contracts.'
         }
       ],
       link: [{ rel: 'icon', type: 'image/x-icon', href: '/favicon.ico?v=2' }]

@@ -24,7 +24,12 @@ watch(
   }
 )
 const simLlmqSpec = computed(() => getDynamicLlmqSpec(Math.max(0, Number(simActiveMns.value) || 0)))
-const simTrackSpec = computed(() => getAdamTrackSpec(Math.max(0, Number(simHeight.value) || 0)))
+const simTrackSpec = computed(() =>
+  getAdamTrackSpec(
+    Math.max(0, Number(simHeight.value) || 0),
+    Math.max(0, Number(simActiveMns.value) || 0)
+  )
+)
 const simEpochTreasury = computed(() => {
   const h = Math.max(0, Number(simHeight.value) || 0)
   return {
@@ -318,20 +323,20 @@ const volumeBars = computed(() => {
         </div>
         <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
           <div class="text-emerald-700 dark:text-emerald-300 font-semibold">
-            LLMQ ({{ simHeight >= 200 ? '40%' : '0%' }})
+            LLMQ ({{ simHeight >= 200 ? `${simSplits.llmqEffectivePct}%` : '0%' }})
           </div>
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.llmqTotal, 4) }}</div>
           <div v-if="simHeight >= 200" class="text-[10px] text-slate-500 mt-0.5">
-            LLMQ {{ simLlmqSpec.threshold }}/{{ simLlmqSpec.size }} • {{ simSplits.llmqPerSigner }}/signer (lag-1 KTLQ)
+            LLMQ {{ simLlmqSpec.threshold }}/{{ simLlmqSpec.size }} • {{ simSplits.llmqPerSigner }}/signer (lag-1 KTLQ{{ simSplits.llmqRampActive ? ` • M/${simSplits.llmqRampTargetMns} ramp` : '' }})
           </div>
         </div>
         <div class="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20">
           <div class="text-sky-700 dark:text-sky-300 font-semibold">
-            {{ simSplits.committeeSeats || 10 }} Seat Pool ({{ simHeight >= 200 ? '30%' : '0%' }})
+            {{ simSplits.committeeSeats || 10 }} Seat Pool ({{ simHeight >= 200 ? `${simSplits.committeeEffectivePct}%` : '0%' }})
           </div>
           <div class="text-base font-extrabold text-slate-800 dark:text-white mt-0.5">{{ formatCoins(simSplits.committeeTotal, 4) }}</div>
           <div class="text-[10px] text-slate-500 mt-0.5">
-            {{ simHeight >= 200 ? `Equal Pay: ${simSplits.committeeSeatEach} / seat (1/${simSplits.committeeSeats})` : 'Bootstrap PoW (#0–#199)' }}
+            {{ simHeight >= 200 ? `Equal Pay: ${simSplits.committeeSeatEach} / seat (1/${simSplits.committeeSeats}${simSplits.llmqRampActive ? ' + LLMQ ramp surplus' : ''})` : 'Bootstrap PoW (#0–#199)' }}
           </div>
         </div>
       </div>

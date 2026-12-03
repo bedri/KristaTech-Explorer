@@ -98,7 +98,7 @@ function listFilesRecursive(dir: string, ext: string): string[] {
   return out
 }
 
-describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
+describe('KristaTech Protocol & Tokenomics Math (v2.3.1.0 / 71009)', () => {
   it('computes exact C++ CMasternode::GetBlockValue subsidy schedule', () => {
     assert.equal(calculateBlockSubsidy(0), 0)
     assert.equal(calculateBlockSubsidy(1), 0)
@@ -122,9 +122,9 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
     assert.equal(calculateTotalSupply(259202), 4406416.6345)
   })
 
-  it('computes exact KTIP-0016 Model D splits @ #200+ (50/30/20 • 10-Seat • 2/3 BFT LLMQ) and KTIP-0015 flush/epoch treasury', () => {
-    // At Block 200+, gross subsidy is 17 KRISTA, 7% treasury = 1.19, 93% net = 15.81
-    // KTIP-0016 Model D (50/30/20): 10% Passive MN, 40% LLMQ, 30% Committee (10 seats = 3.00%/seat), 20% Producer (PoS 17%+3%)
+  it('computes exact KTIP-0016 Model D splits @ #200+ (45/35/20 + M < 25 LLMQ ramp-in • 10-Seat • 2/3 BFT LLMQ) and KTIP-0015 flush/epoch treasury', () => {
+    // At Block 200+ steady-state (M >= 25), gross subsidy is 17 KRISTA, 7% treasury = 1.19, 93% net = 15.81
+    // KTIP-0016 Model D (45/35/20): 10% Passive MN, 35% LLMQ, 35% Committee (10 seats = 3.50%/seat), 20% Producer (PoS 17%+3%)
     const split200 = calculateModelDSplits(200)
     assert.equal(split200.subsidy, 17)
     assert.equal(split200.treasury, 1.19)
@@ -132,17 +132,46 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
     assert.equal(split200.netPool, 15.81)
     assert.equal(split200.passiveMn, 1.581) // 10% of 15.81
     assert.equal(split200.committeeSeats, 10)
-    assert.equal(split200.committeeTotal, 4.743) // 30% of 15.81
+    assert.equal(split200.committeeTotal, 5.5335) // 35% of 15.81
     assert.equal(split200.producer, 3.162) // 20% of 15.81 (PoW)
     assert.equal(split200.posStaker, 2.6877) // 17% of 15.81 (PoS Staker)
-    assert.equal(split200.posCoordinator, 0.4743) // 3% of 15.81 (PoS Signing Coordinator)
-    assert.equal(split200.llmqTotal, 6.324) // 40% of 15.81
-    assert.equal(split200.llmqQuorumSize, 5)
-    assert.equal(split200.llmqPerSigner, 1.2648) // 15.81 * 40% / 5 signers
-    assert.equal(split200.committeeSeatEach, 0.4743) // Equal Work -> Equal Pay (30% / 10 = 3.00%)
+    assert.equal(split200.posCoordinator, 0.4743) // 3% of 15.81 (PoS Signing Coordinator - unchanged)
+    assert.equal(split200.llmqTotal, 5.5335) // 35% of 15.81
+    assert.equal(split200.llmqQuorumSize, 9) // Default M=25 => 9-member LLMQ
+    assert.equal(split200.llmqPerSigner, 0.61483333) // floor(553,350,000 / 9) sats
+    assert.equal(split200.llmqEffectivePct, 35)
+    assert.equal(split200.committeeEffectivePct, 35)
+    assert.equal(split200.llmqRampTargetMns, 25)
+    assert.equal(split200.llmqRampActive, false)
+    assert.equal(split200.committeeSeatEach, 0.55335) // Equal Work -> Equal Pay (35% / 10 = 3.50%)
     assert.equal(split200.mnSeatEach, 0) // KTIP-0016: MNs excluded from 10-seat miner committee
-    assert.equal(split200.coinLockSeat, 0.4743)
-    assert.equal(split200.openPowSeatEach, 0.4743)
+    assert.equal(split200.coinLockSeat, 0.55335)
+    assert.equal(split200.openPowSeatEach, 0.55335)
+
+    // Early-MN LLMQ Ramp-In (M < 25): shifts unused LLMQ share 1:1 to ADAM miners with 0% extra inflation
+    for (const [m, expLlmq, expSigner, expComm, expSeat, expLlmqPct, expCommPct] of [
+      [0, 0.22134, 0.044268, 10.84566, 1.084566, 1.4, 68.6],
+      [1, 0.22134, 0.044268, 10.84566, 1.084566, 1.4, 68.6],
+      [5, 1.1067, 0.22134, 9.9603, 0.99603, 7, 63],
+      [10, 2.2134, 0.44268, 8.8536, 0.88536, 14, 56],
+      [24, 5.31216, 1.062432, 5.75484, 0.575484, 33.6, 36.4]
+    ] as const) {
+      const ramped = calculateModelDSplits(200, 17, m)
+      assert.equal(ramped.llmqTotal, expLlmq, `M=${m} llmqTotal`)
+      assert.equal(ramped.llmqPerSigner, expSigner, `M=${m} llmqPerSigner`)
+      assert.equal(ramped.committeeTotal, expComm, `M=${m} committeeTotal`)
+      assert.equal(ramped.committeeSeatEach, expSeat, `M=${m} committeeSeatEach`)
+      assert.equal(ramped.llmqEffectivePct, expLlmqPct, `M=${m} llmqEffectivePct`)
+      assert.equal(ramped.committeeEffectivePct, expCommPct, `M=${m} committeeEffectivePct`)
+      assert.equal(ramped.llmqRampActive, true, `M=${m} llmqRampActive`)
+      assert.equal(ramped.posCoordinator, 0.4743, `M=${m} posCoordinator stays 3%`)
+      const netSumSats =
+        Math.round(ramped.passiveMn * 1e8) +
+        Math.round(ramped.llmqTotal * 1e8) +
+        Math.round(ramped.committeeTotal * 1e8) +
+        Math.round(ramped.producer * 1e8)
+      assert.equal(netSumSats, 15_8100_0000, `M=${m} exact 0%-inflation netPool invariant`)
+    }
 
     // Bootstrap PoW (Blocks 2..199): 7% treasury + 93% producer
     const split100 = calculateModelDSplits(100)
@@ -150,6 +179,7 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
     assert.equal(split100.passiveMn, 0)
     assert.equal(split100.producer, 15.81)
     assert.equal(split100.committeeSeats, 0)
+    assert.equal(split100.llmqRampActive, false)
 
     // KTIP-0015 emission-scaled flush threshold & 240-block epoch treasury
     assert.equal(calculateRewardFlushThreshold(200), 4.2)
@@ -166,22 +196,25 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
     assert.deepEqual(getDynamicLlmqSpec(50), { size: 11, threshold: 8 })
     assert.deepEqual(getDynamicLlmqSpec(100), { size: 15, threshold: 11 })
     assert.deepEqual(getDynamicLlmqSpec(100, false), { size: 15, threshold: 8 })
-    assert.equal(calculateModelDSplits(200, 17, 100).llmqPerSigner, 0.4216)
+    assert.equal(calculateModelDSplits(200, 17, 100).llmqPerSigner, 0.3689)
 
-    // KTIP-0016 10-seat role-separated tracks: 0 MN + 6 Coin-Lock + 4 Free Entry (thr 5 -> 3)
+    // KTIP-0016 10-seat role-separated tracks: 0 MN + 5 Coin-Lock + 5 Free Entry (thr 5 -> 3)
     assert.deepEqual(getAdamTrackSpec(145), {
       isModelD: false,
       isBootstrapPow: true,
       committeeActive: false,
       committeeSize: 10,
       masternodeQuota: 0,
-      coinLockQuota: 6,
-      openPowQuota: 4,
-      zeroCoinMaxSeats: 4,
+      coinLockQuota: 5,
+      openPowQuota: 5,
+      zeroCoinMaxSeats: 5,
       threshold: 5,
       minRelaxedThreshold: 3,
-      committeePoolPct: 30,
-      perSeatNetPct: 3
+      committeePoolPct: 35,
+      perSeatNetPct: 3.5,
+      llmqEffectivePct: 35,
+      llmqRampTargetMns: 25,
+      llmqRampActive: false
     })
     assert.deepEqual(getAdamTrackSpec(200), {
       isModelD: true,
@@ -189,13 +222,33 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
       committeeActive: true,
       committeeSize: 10,
       masternodeQuota: 0,
-      coinLockQuota: 6,
-      openPowQuota: 4,
-      zeroCoinMaxSeats: 4,
+      coinLockQuota: 5,
+      openPowQuota: 5,
+      zeroCoinMaxSeats: 5,
       threshold: 5,
       minRelaxedThreshold: 3,
-      committeePoolPct: 30,
-      perSeatNetPct: 3
+      committeePoolPct: 35,
+      perSeatNetPct: 3.5,
+      llmqEffectivePct: 35,
+      llmqRampTargetMns: 25,
+      llmqRampActive: false
+    })
+    assert.deepEqual(getAdamTrackSpec(200, 5), {
+      isModelD: true,
+      isBootstrapPow: false,
+      committeeActive: true,
+      committeeSize: 10,
+      masternodeQuota: 0,
+      coinLockQuota: 5,
+      openPowQuota: 5,
+      zeroCoinMaxSeats: 5,
+      threshold: 5,
+      minRelaxedThreshold: 3,
+      committeePoolPct: 63,
+      perSeatNetPct: 6.3,
+      llmqEffectivePct: 7,
+      llmqRampTargetMns: 25,
+      llmqRampActive: true
     })
   })
 
@@ -239,9 +292,9 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
 
   it('maps consensus eras and milestones accurately across #200 & #601 transitions', () => {
     assert.equal(buildConsensusInfo(50).nextHeight, 200)
-    assert.equal(buildConsensusInfo(200).currentEra, 'Model D (KTIP-0016 50/30/20 • KTIP-0015 rewarddb)')
+    assert.equal(buildConsensusInfo(200).currentEra, 'Model D (KTIP-0016 45/35/20 • KTIP-0015 rewarddb)')
     assert.equal(buildConsensusInfo(200).nextHeight, 601)
-    assert.equal(buildConsensusInfo(601).currentEra, 'Model D (50/30/20 • PoBLS + 2/3 BFT LLMQ)')
+    assert.equal(buildConsensusInfo(601).currentEra, 'Model D (45/35/20 • PoBLS + 2/3 BFT LLMQ)')
     assert.equal(buildConsensusInfo(601).nextHeight, 259202)
     assert.equal(buildConsensusInfo(260000).currentEra, 'Model D • Epoch #2')
   })
@@ -259,7 +312,7 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
         height: 240,
         isProofOfStake: true,
         rewardLedgerActive: true,
-        activeMnCount: 5,
+        activeMnCount: 25,
         treasuryAddress: TREASURY_ADDRESS,
         isBurnAddress
       }
@@ -269,13 +322,13 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
       ['staker', 'reward_flush', 'treasury', 'protocol_burn']
     )
 
-    // Pre-rewarddb / direct legacy payout classification (KTIP-0016 split values: 1.581 MN, 1.2648 LLMQ, 0.4743 seat, 0.4743 coord)
+    // Pre-rewarddb / direct legacy payout classification (KTIP-0016 v2.3.1 split values @ M=25: 1.581 MN, 0.61483333 LLMQ, 0.55335 seat, 0.4743 coord)
     const classifiedDirectModelD = classifyBlockRewardOutputs(
       [
         { n: 1, address: 'KTStakerAddr', amount: 2.6877 },
         { n: 2, address: 'KTPassiveMnAddr', amount: 1.581 },
-        { n: 3, address: 'KTPrevLlmqSigner1', amount: 1.2648 },
-        { n: 4, address: 'KTSeat1Addr', amount: 0.4743 },
+        { n: 3, address: 'KTPrevLlmqSigner1', amount: 0.61483333 },
+        { n: 4, address: 'KTSeat1Addr', amount: 0.55335 },
         { n: 5, address: 'KTCoordAddr', amount: 0.4743 },
         { n: 6, address: TREASURY_ADDRESS, amount: 1.19 },
         { n: 7, address: BURN_ADDRESSES[0]!, amount: 3.5 }
@@ -288,7 +341,7 @@ describe('KristaTech Protocol & Tokenomics Math (v2.3.0.0 / 71008)', () => {
         solvedCommitteeAddrs: new Set(['KTSeat1Addr']),
         solvedSeatCount: 1,
         prevLlmqSignerAddrs: new Set(['KTPrevLlmqSigner1']),
-        activeMnCount: 5,
+        activeMnCount: 25,
         treasuryAddress: TREASURY_ADDRESS,
         isBurnAddress
       }
@@ -697,7 +750,7 @@ describe('API v2.3 Utilities, Validation, Caching, Fees, Validator Stats, SSE & 
   it('builds valid OpenAPI 3.1.0 specification listing all v2.3 API paths', () => {
     const spec = buildOpenApiSpec('https://explorer.kristalteknoloji.com')
     assert.equal(spec.openapi, '3.1.0')
-    assert.equal(spec.info.version, '2.3.0')
+    assert.equal(spec.info.version, '2.3.1')
     const paths = Object.keys(spec.paths)
     for (const requiredPath of [
       '/api/health',

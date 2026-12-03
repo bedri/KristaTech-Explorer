@@ -13,9 +13,9 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
     openapi: '3.1.0',
     info: {
       title: 'KristaTech (KRISTA) Blockchain Explorer API',
-      version: '2.3.0',
+      version: '2.3.1',
       description:
-        'Public REST & Server-Sent Events (SSE) API for the KristaTech (KRISTA) hybrid PoW/PoS ADAM (KTIP-0016 10-seat Model D 50/30/20 + KTIP-0015 rewarddb) blockchain, supporting wallets (Base58, SegWit kt1q..., Taproot kt1p...), exchanges, validator monitors, MESCAL Taproot contracts, and supply trackers.'
+        'Public REST & Server-Sent Events (SSE) API for the KristaTech (KRISTA) hybrid PoW/PoS ADAM (KTIP-0016 10-seat Model D 45/35/20 with M < 25 LLMQ ramp-in + KTIP-0015 rewarddb) blockchain, supporting wallets (Base58, SegWit kt1q..., Taproot kt1p...), exchanges, validator monitors, MESCAL Taproot contracts, and supply trackers.'
     },
     servers: [
       {
@@ -376,7 +376,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       '/api/validators': {
         get: {
           tags: ['Consensus & Validators'],
-          summary: 'Active ADAM validator pool, KTIP-0016 3-tier role separation (10-seat 6 CL + 4 Free), live getadammininginfo Adaptive PoW telemetry, deterministic KTDIP3 Masternodes (BLS12-381, PoSe), ADAM_MN_COORD_V6, and LLMQ Quorum',
+          summary: 'Active ADAM validator pool, KTIP-0016 3-tier role separation (10-seat 5 CL + 5 Free), live getadammininginfo Adaptive PoW telemetry, deterministic KTDIP3 Masternodes (BLS12-381, PoSe), ADAM_MN_COORD_V6, and LLMQ Quorum',
           responses: {
             '200': { description: 'Validator pool telemetry' },
             '500': { description: 'Failed to fetch validator pool' }

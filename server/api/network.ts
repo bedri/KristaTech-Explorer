@@ -124,10 +124,10 @@ export default defineEventHandler(async (event) => {
       {
         id: 'model_d',
         height: 200,
-        title: 'KTIP-0016 Role Separation & Model D (50/30/20 • PoMBL v12 • PoBLS)',
-        titleTr: 'KTIP-0016 Rol Ayrımı ve Model D (50/30/20 • PoMBL v12 • PoBLS)',
-        desc: '10-seat miner committee (6 Coin-Lock + 4 Free Entry; MNs excluded; thr 5→3), Equal-Pay 30%/10 (3.00%/seat), 50% MN share (40% lag-1 KTLQ Signer LLMQ + 10% Passive MN), 20% Producer (PoS 17%+3% Coord), ADAM_MN_COORD_V6, 240-blk epoch treasury, and 3-index consolidated upgrades.',
-        descTr: '10 koltuklu madenci komitesi (6 Coin-Lock + 4 Ücretsiz Katılım; MN hariç; eşik 5→3), Eşit Ücret %30/10 (%3,00/koltuk), %50 MN payı (%40 gecikmeli KTLQ İmzalayıcı LLMQ + %10 Pasif MN), %20 Üretici (PoS %17+%3 Koord), ADAM_MN_COORD_V6, 240-blok dönem hazinesi ve 3 çekirdek yükseltme indeksi.'
+        title: 'KTIP-0016 Role Separation & Model D (45/35/20 • PoMBL v12 • PoBLS)',
+        titleTr: 'KTIP-0016 Rol Ayrımı ve Model D (45/35/20 • PoMBL v12 • PoBLS)',
+        desc: '10-seat miner committee (5 Coin-Lock + 5 Free Entry; MNs excluded; thr 5→3), Equal-Pay 35%/10 (3.50%/seat steady-state), 45% MN share (35% lag-1 KTLQ Signer LLMQ with M/25 early-MN ramp-in when M < 25 + 10% Passive MN), 20% Producer (PoS 17%+3% Coord), ADAM_MN_COORD_V6, 240-blk epoch treasury, and 3-index consolidated upgrades.',
+        descTr: '10 koltuklu madenci komitesi (5 Coin-Lock + 5 Ücretsiz Katılım; MN hariç; eşik 5→3), Eşit Ücret %35/10 (%3,50/koltuk denge durumu), %45 MN payı (%35 gecikmeli KTLQ İmzalayıcı LLMQ [M < 25 iken M/25 kademeli geçiş] + %10 Pasif MN), %20 Üretici (PoS %17+%3 Koord), ADAM_MN_COORD_V6, 240-blok dönem hazinesi ve 3 çekirdek yükseltme indeksi.'
       },
       {
         id: 'stake_maturity_v2',
@@ -142,8 +142,8 @@ export default defineEventHandler(async (event) => {
         height: 2500,
         title: 'ADAM Bootstrap Window Completion',
         titleTr: 'ADAM Başlangıç Penceresi Tamamlanması',
-        desc: 'nAdamBootstrapLimit (2,500) concludes initial bootstrap allowances while 15–19 bit Adaptive Zero-Coin PoW (256-miner cap) and 250-KRISTA Coin-Lock governance continue.',
-        descTr: 'nAdamBootstrapLimit (2.500) ilk başlangıç toleransını tamamlar; 15–19 bit Uyarlanabilir Zero-Coin PoW (256 madenci kapasitesi) ve 250-KRISTA Coin-Lock yönetişimi sürer.'
+        desc: 'nAdamBootstrapLimit (2,500) concludes initial bootstrap allowances while 15–19 bit Adaptive Zero-Coin PoW (150-miner cap) and 250-KRISTA Coin-Lock governance continue.',
+        descTr: 'nAdamBootstrapLimit (2.500) ilk başlangıç toleransını tamamlar; 15–19 bit Uyarlanabilir Zero-Coin PoW (150 madenci kapasitesi) ve 250-KRISTA Coin-Lock yönetişimi sürer.'
       },
       {
         id: 'phase_d',

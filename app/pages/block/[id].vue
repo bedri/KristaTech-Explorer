@@ -306,7 +306,7 @@ function copyToClipboard(text, label = 'Content') {
               {{ solvedSeatsCount }} / {{ committeeSeats.length }} {{ t('seatSolved') }}
             </span>
             <span class="px-2.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-400 text-xs font-semibold">
-              {{ result.block.height >= 200 ? 'Model D / KTIP-0016 (10-Seat • 50/30/20 • PoBLS + 2/3 BFT LLMQ)' : result.block.version >= 12 ? 'PoMBL (v12 17-Algo 3-Perm)' : t('activeConsensus') }}
+              {{ result.block.height >= 200 ? 'Model D / KTIP-0016 (10-Seat • 45/35/20 • PoBLS + 2/3 BFT LLMQ)' : result.block.version >= 12 ? 'PoMBL (v12 17-Algo 3-Perm)' : t('activeConsensus') }}
             </span>
           </div>
         </div>

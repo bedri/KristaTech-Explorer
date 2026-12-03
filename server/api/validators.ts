@@ -4,6 +4,7 @@ import { BoundedTtlCache, setCacheControl } from '../utils/api'
 import {
   type AdamTrackSpec,
   MODEL_D_ACTIVATION_HEIGHT,
+  MODEL_D_LLMQ_RAMP_MNS,
   calculateCoordinatorWeights,
   getAdamTrackSpec,
   maskPeerAddr
@@ -185,7 +186,7 @@ export async function getValidatorPoolData() {
           payoutAddress: dmn?.payoutAddress || ownerAddress,
           votingAddress: dmn?.votingAddress || ownerAddress,
           status,
-          version: mn.version ?? 71008,
+          version: mn.version ?? 71009,
           dip3: Boolean(mn.dip3 || dmn),
           proTxHash: mn.proTxHash || dmn?.proTxHash || '',
           registeredHeight: dmn?.registeredHeight ?? mn.registeredHeight ?? 0,
@@ -227,7 +228,7 @@ export async function getValidatorPoolData() {
       payoutAddress: dmn?.payoutAddress || dmn?.ownerAddress || '',
       votingAddress: dmn?.votingAddress || dmn?.ownerAddress || '',
       status,
-      version: 71008,
+      version: 71009,
       dip3: true,
       proTxHash: dmn?.proTxHash || '',
       registeredHeight: dmn?.registeredHeight ?? 0,
@@ -263,6 +264,8 @@ export async function getValidatorPoolData() {
       spec.committeeSize > 0
         ? Math.round(((seats * spec.committeePoolPct) / spec.committeeSize) * 100) / 100
         : 0
+    const llmqPoolNetPct = spec.isModelD ? spec.llmqEffectivePct : 0
+    const passivePoolNetPct = spec.isModelD ? 10 : 0
     return {
       isModelD: spec.isModelD,
       isBootstrapPow: spec.isBootstrapPow,
@@ -271,13 +274,15 @@ export async function getValidatorPoolData() {
       threshold: spec.threshold,
       minRelaxedThreshold: spec.minRelaxedThreshold,
       committeePoolPct: spec.committeePoolPct,
+      llmqRampTargetMns: spec.llmqRampTargetMns,
+      llmqRampActive: spec.llmqRampActive,
       masternode: {
         used: 0,
         available: summary.masternode,
         max: spec.masternodeQuota,
-        rewardShareNetPct: spec.isModelD ? 50 : 0,
-        llmqPoolNetPct: spec.isModelD ? 40 : 0,
-        passivePoolNetPct: spec.isModelD ? 10 : 0,
+        rewardShareNetPct: spec.isModelD ? Math.round((passivePoolNetPct + llmqPoolNetPct) * 100) / 100 : 0,
+        llmqPoolNetPct,
+        passivePoolNetPct,
         posCoordBonusNetPct: spec.isModelD ? 3 : 0,
         perSeatNetPct: 0
       },
@@ -299,8 +304,8 @@ export async function getValidatorPoolData() {
     }
   }
 
-  const quotas = buildQuotaSummary(getAdamTrackSpec(currentHeight))
-  const modelDQuotas = buildQuotaSummary(getAdamTrackSpec(MODEL_D_ACTIVATION_HEIGHT))
+  const quotas = buildQuotaSummary(getAdamTrackSpec(currentHeight, summary.masternode))
+  const modelDQuotas = buildQuotaSummary(getAdamTrackSpec(MODEL_D_ACTIVATION_HEIGHT, MODEL_D_LLMQ_RAMP_MNS))
 
   return {
     success: true,
