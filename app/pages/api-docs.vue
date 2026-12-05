@@ -179,25 +179,59 @@ const filteredEndpoints = computed(() => {
   return endpoints.filter((e) => e.category === selectedCategory.value)
 })
 
-const livePreviewPath = ref('')
-const livePreviewBody = ref('')
-const isLoadingPreview = ref(false)
+const livePreviews = ref({})
+const previewControllers = new Map()
+
+function closePreview(path) {
+  const prevController = previewControllers.get(path)
+  if (prevController) {
+    prevController.abort()
+    previewControllers.delete(path)
+  }
+  if (Object.hasOwn(livePreviews.value, path)) {
+    const next = { ...livePreviews.value }
+    delete next[path]
+    livePreviews.value = next
+  }
+}
 
 async function testEndpoint(path) {
-  livePreviewPath.value = path
-  isLoadingPreview.value = true
+  const prevController = previewControllers.get(path)
+  if (prevController) {
+    prevController.abort()
+  }
+  const controller = new AbortController()
+  previewControllers.set(path, controller)
+
+  livePreviews.value = {
+    ...livePreviews.value,
+    [path]: { loading: true, body: '' }
+  }
+
   try {
-    const res = await fetch(path)
+    const res = await fetch(path, { signal: controller.signal })
     const text = await res.text()
+    if (previewControllers.get(path) !== controller) return
+    let formatted = text
     try {
-      livePreviewBody.value = JSON.stringify(JSON.parse(text), null, 2)
+      formatted = JSON.stringify(JSON.parse(text), null, 2)
     } catch (_) {
-      livePreviewBody.value = text
+      formatted = text
+    }
+    livePreviews.value = {
+      ...livePreviews.value,
+      [path]: { loading: false, body: formatted }
     }
   } catch (err) {
-    livePreviewBody.value = `Error: ${err?.message || 'Request failed'}`
+    if (err?.name === 'AbortError' || previewControllers.get(path) !== controller) return
+    livePreviews.value = {
+      ...livePreviews.value,
+      [path]: { loading: false, body: `Error: ${err?.message || 'Request failed'}` }
+    }
   } finally {
-    isLoadingPreview.value = false
+    if (previewControllers.get(path) === controller) {
+      previewControllers.delete(path)
+    }
   }
 }
 
@@ -246,6 +280,10 @@ function toggleSseStream() {
 }
 
 onUnmounted(() => {
+  for (const controller of previewControllers.values()) {
+    controller.abort()
+  }
+  previewControllers.clear()
   if (eventSourceInstance) {
     eventSourceInstance.close()
     eventSourceInstance = null
@@ -299,66 +337,79 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Live Response Drawer -->
-    <div v-if="livePreviewPath" class="glass-card rounded-2xl p-5 space-y-3 border border-brand-blue/30">
-      <div class="flex items-center justify-between gap-2">
-        <span class="font-mono text-xs sm:text-sm font-bold text-brand-blue break-all">GET {{ livePreviewPath }}</span>
-        <button
-          type="button"
-          @click="livePreviewPath = ''"
-          class="text-xs px-2.5 py-1 rounded bg-slate-200 dark:bg-white/10 font-semibold cursor-pointer shrink-0"
-        >
-          Close ✕
-        </button>
-      </div>
-      <pre class="p-4 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs overflow-x-auto max-h-96">{{ isLoadingPreview ? 'Loading...' : livePreviewBody }}</pre>
-    </div>
-
     <!-- Endpoint Cards -->
     <div class="grid grid-cols-1 gap-4">
       <div
         v-for="ep in filteredEndpoints"
         :key="ep.path"
-        class="glass-card rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4"
+        class="glass-card rounded-xl p-5"
       >
-        <div class="space-y-1.5 min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <span
-              class="px-2 py-0.5 rounded font-mono text-xs font-bold"
-              :class="ep.method === 'POST'
-                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'"
-            >
-              {{ ep.method }}
-            </span>
-            <code class="font-mono text-xs sm:text-sm font-bold text-slate-800 dark:text-white break-all">
-              {{ ep.displayPath || ep.path }}
-            </code>
-            <span class="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/5 text-[10px] font-semibold text-slate-500">
-              {{ ep.category }}
-            </span>
-            <span
-              v-if="ep.optIn"
-              class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold"
-            >
-              {{ t('apiOptInBadge') }}
-            </span>
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                class="px-2 py-0.5 rounded font-mono text-xs font-bold"
+                :class="ep.method === 'POST'
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'"
+              >
+                {{ ep.method }}
+              </span>
+              <code class="font-mono text-xs sm:text-sm font-bold text-slate-800 dark:text-white break-all">
+                {{ ep.displayPath || ep.path }}
+              </code>
+              <span class="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/5 text-[10px] font-semibold text-slate-500">
+                {{ ep.category }}
+              </span>
+              <span
+                v-if="ep.optIn"
+                class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold"
+              >
+                {{ t('apiOptInBadge') }}
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">{{ ep.desc }}</p>
+            <p class="font-mono text-[11px] text-slate-400 truncate">
+              {{ ep.curlExample || `curl -s "https://explorer.kristalteknoloji.com${ep.displayPath || ep.path}"` }}
+            </p>
           </div>
-          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">{{ ep.desc }}</p>
-          <p class="font-mono text-[11px] text-slate-400 truncate">
-            {{ ep.curlExample || `curl -s "https://explorer.kristalteknoloji.com${ep.displayPath || ep.path}"` }}
-          </p>
+
+          <div v-if="!ep.skipLiveTest" class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              :aria-expanded="Boolean(livePreviews[ep.path])"
+              @click="testEndpoint(ep.path)"
+              class="px-3.5 py-2 rounded-lg bg-brand-blue hover:bg-brand-blue-hover text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              {{ t('tryEndpoint') }}
+            </button>
+          </div>
         </div>
 
-        <div v-if="!ep.skipLiveTest" class="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            @click="testEndpoint(ep.path)"
-            class="px-3.5 py-2 rounded-lg bg-brand-blue hover:bg-brand-blue-hover text-white text-xs font-semibold transition-colors cursor-pointer"
+        <!-- Inline Live Response Drawer -->
+        <Transition name="fade">
+          <div
+            v-if="livePreviews[ep.path]"
+            class="mt-4 pt-4 border-t border-brand-blue/30 space-y-3"
           >
-            {{ t('tryEndpoint') }}
-          </button>
-        </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono text-xs sm:text-sm font-bold text-brand-blue break-all">
+                {{ ep.method }} {{ ep.path }}
+              </span>
+              <button
+                type="button"
+                @click="closePreview(ep.path)"
+                class="text-xs px-2.5 py-1 rounded bg-slate-200 dark:bg-white/10 font-semibold cursor-pointer shrink-0"
+              >
+                Close ✕
+              </button>
+            </div>
+            <pre
+              :aria-busy="livePreviews[ep.path]?.loading ? 'true' : undefined"
+              class="p-4 rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs overflow-x-auto max-h-96"
+            >{{ livePreviews[ep.path]?.loading ? 'Loading...' : livePreviews[ep.path]?.body }}</pre>
+          </div>
+        </Transition>
       </div>
     </div>
 
