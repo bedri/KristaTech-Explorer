@@ -98,7 +98,7 @@ function listFilesRecursive(dir: string, ext: string): string[] {
   return out
 }
 
-describe('KristaTech Protocol & Tokenomics Math (v2.5.0.0 / 71012)', () => {
+describe('KristaTech Protocol & Tokenomics Math (v2.6.0.0 / 71012)', () => {
   it('computes exact C++ CMasternode::GetBlockValue subsidy schedule', () => {
     assert.equal(calculateBlockSubsidy(0), 0)
     assert.equal(calculateBlockSubsidy(1), 0)
@@ -747,10 +747,10 @@ describe('API v2.3 Utilities, Validation, Caching, Fees, Validator Stats, SSE & 
     }
   })
 
-  it('builds valid OpenAPI 3.1.0 specification listing all v2.5 API paths', () => {
+  it('builds valid OpenAPI 3.1.0 specification listing all v2.6 API paths', () => {
     const spec = buildOpenApiSpec('https://explorer.kristalteknoloji.com')
     assert.equal(spec.openapi, '3.1.0')
-    assert.equal(spec.info.version, '2.5.0')
+    assert.equal(spec.info.version, '2.6.0')
     const paths = Object.keys(spec.paths)
     for (const requiredPath of [
       '/api/health',

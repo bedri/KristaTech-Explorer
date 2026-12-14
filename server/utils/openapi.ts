@@ -13,7 +13,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
     openapi: '3.1.0',
     info: {
       title: 'KristaTech (KRISTA) Blockchain Explorer API',
-      version: '2.5.0',
+      version: '2.6.0',
       description:
         'Public REST & Server-Sent Events (SSE) API for the KristaTech (KRISTA) hybrid PoW/PoS ADAM (KTIP-0016 10-seat Model D 45/35/20 with M < 25 LLMQ ramp-in + KTIP-0015 rewarddb) blockchain, supporting wallets (Base58, SegWit kt1q..., Taproot kt1p...), exchanges, validator monitors, MESCAL Taproot contracts, and supply trackers.'
     },
