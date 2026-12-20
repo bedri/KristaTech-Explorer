@@ -35,7 +35,8 @@ export const ALLOWED_RPC_METHODS = new Set([
   'gettxout',
   'decoderawtransaction',
   'validateaddress',
-  'protx'
+  'protx',
+  'sharedmn'
 ])
 
 export const BROADCAST_RPC_METHOD = 'sendrawtransaction'
@@ -133,6 +134,12 @@ export function assertAllowedRpcMethod(method: string, params: any[] = []): void
     const subcmd = String(params[0] ?? '')
     if (subcmd !== 'list' && subcmd !== 'info') {
       throw new Error(`Disallowed protx subcommand: ${subcmd}`)
+    }
+  }
+  if (method === 'sharedmn') {
+    const subcmd = String(params[0] ?? '')
+    if (subcmd !== 'listoffers' && subcmd !== 'getoffer' && subcmd !== 'listjoinrequests') {
+      throw new Error(`Disallowed sharedmn subcommand: ${subcmd}`)
     }
   }
 }

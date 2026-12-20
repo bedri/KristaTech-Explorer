@@ -3,7 +3,11 @@ import { dbQuery } from '../utils/db'
 import { setCacheControl } from '../utils/api'
 import { getCachedStatusData } from './status'
 import {
+  ADAM_EMERGENCY_LIVENESS_HEIGHT,
+  LLMQ_MID_EPOCH_TURNOVER_HEIGHT,
   MODEL_D_ACTIVATION_HEIGHT,
+  PROTOCOL_VERSION_CURRENT,
+  SHMN_JOIN_PROTO_VERSION,
   calculateBlockSubsidy,
   calculateModelDSplits,
   hasBip324ServiceFlag,
@@ -90,6 +94,7 @@ export default defineEventHandler(async (event) => {
       peers = []
     }
     const bip324PeersCount = peers.filter((p) => p.bip324).length
+    const proto71013PeersCount = peers.filter((p) => (p.version || 0) >= SHMN_JOIN_PROTO_VERSION).length
 
     // Fetch live protocol upgrade activations from getblockchaininfo
     let upgrades: any[] = []
@@ -146,6 +151,22 @@ export default defineEventHandler(async (event) => {
         descTr: 'nAdamBootstrapLimit (2.500) ilk başlangıç toleransını tamamlar; 15–19 bit Uyarlanabilir Zero-Coin PoW (150 madenci kapasitesi) ve 250-KRISTA Coin-Lock yönetişimi sürer.'
       },
       {
+        id: 'adam_emergency_liveness',
+        height: ADAM_EMERGENCY_LIVENESS_HEIGHT,
+        title: 'ADAM Emergency Liveness & PoS Best-Kernel Auction (v2.4.1)',
+        titleTr: 'ADAM Acil Canlılık ve PoS En İyi Çekirdek Açık Artırması (v2.4.1)',
+        desc: 'Height-gated ADAM emergency liveness fallback (#12,165), KTIP-0016 auto-registration fixes, best-kernel UTXO selection, and unified coordinator PoS auction.',
+        descTr: 'Yükseklik kapılı ADAM acil canlılık yedeği (#12.165), KTIP-0016 otomatik kayıt düzeltmeleri, en iyi çekirdek (best-kernel) UTXO seçimi ve birleşik koordinatör PoS açık artırması.'
+      },
+      {
+        id: 'llmq_turnover_hardening',
+        height: LLMQ_MID_EPOCH_TURNOVER_HEIGHT,
+        title: 'LLMQ Mid-Epoch Turnover, Privacy & Shared MN Marketplace (Proto 71013)',
+        titleTr: 'LLMQ Dönem İçi Devir, Gizlilik ve Ortak MN Pazaryeri (Proto 71013)',
+        desc: 'Height-gated LLMQ mid-epoch turnover fallback and PoSe-banned MN exclusion (#16,600), followed by BIP-330 Erlay, BIP-352 Silent Payments, and KTIP-0013 Shared MN P2P offers/join relay (Proto 71013).',
+        descTr: 'Yükseklik kapılı LLMQ dönem içi devir yedeği ve PoSe yasaklı MN hariç tutma (#16.600); ardından BIP-330 Erlay, BIP-352 Silent Payments ve KTIP-0013 Ortak MN P2P teklif/katılım aktarımı (Proto 71013).'
+      },
+      {
         id: 'phase_d',
         height: 259202,
         title: 'Quarterly Decay Epoch #2',
@@ -173,7 +194,9 @@ export default defineEventHandler(async (event) => {
       posBlocksRecent: status.posBlocksRecent,
       powBlocksRecent: status.powBlocksRecent,
       activeMnCount,
+      protocolVersion: PROTOCOL_VERSION_CURRENT,
       bip324PeersCount,
+      proto71013PeersCount,
       rewardLedger: status.rewardLedger || null,
       pendingEpochTreasury: status.pendingEpochTreasury || 0,
       modelDSplitsCurrent: calculateModelDSplits(currentHeight, undefined, activeMnCount),

@@ -149,6 +149,20 @@ const endpoints = [
   },
   {
     method: 'GET',
+    path: '/api/sharedmn',
+    desc: 'Live KTIP-0013 Shared Masternode P2P marketplace open offers and proof-of-funds join requests (Proto 71013).',
+    category: 'Consensus & Validators'
+  },
+  {
+    method: 'GET',
+    path: `/api/sharedmn/${SAMPLE_TXID}`,
+    displayPath: '/api/sharedmn/{offerId}',
+    desc: 'Detailed KTIP-0013 Shared MN offer including shareable KTSMOFFER1 package and matching join requests.',
+    category: 'Consensus & Validators',
+    skipLiveTest: true
+  },
+  {
+    method: 'GET',
     path: '/api/contracts?page=1&limit=25&kind=all&decompile=false',
     desc: 'Paginated MESCAL smart contracts, Taproot (P2TR) outputs, and decoded OP_RETURN ledger with batch decompile option.',
     category: 'Contracts'

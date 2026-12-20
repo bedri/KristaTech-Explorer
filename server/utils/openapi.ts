@@ -15,7 +15,7 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
       title: 'KristaTech (KRISTA) Blockchain Explorer API',
       version: '2.6.0',
       description:
-        'Public REST & Server-Sent Events (SSE) API for the KristaTech (KRISTA) hybrid PoW/PoS ADAM (KTIP-0016 10-seat Model D 45/35/20 with M < 25 LLMQ ramp-in + KTIP-0015 rewarddb) blockchain, supporting wallets (Base58, SegWit kt1q..., Taproot kt1p...), exchanges, validator monitors, MESCAL Taproot contracts, and supply trackers.'
+        'Public REST & Server-Sent Events (SSE) API for the KristaTech (KRISTA) v2.6.0.0 (Proto 71013) hybrid PoW/PoS ADAM (KTIP-0016 10-seat Model D 45/35/20 with M < 25 LLMQ ramp-in + KTIP-0015 rewarddb) blockchain, supporting wallets (Base58, SegWit kt1q..., Taproot kt1p...), exchanges, validator monitors, KTIP-0013 Shared Masternode P2P marketplace, MESCAL Taproot contracts, and supply trackers.'
     },
     servers: [
       {
@@ -406,6 +406,46 @@ export function buildOpenApiSpec(serverUrl = 'https://explorer.kristalteknoloji.
             '400': { description: 'Invalid address or pubkey format' },
             '404': { description: 'Validator public key not found' },
             '500': { description: 'Failed to compute validator analytics' }
+          }
+        }
+      },
+      '/api/sharedmn': {
+        get: {
+          tags: ['Consensus & Validators'],
+          summary: 'Live KTIP-0013 Shared Masternode P2P marketplace open offers and proof-of-funds join requests (Proto 71013)',
+          parameters: [
+            {
+              name: 'offerId',
+              in: 'query',
+              schema: { type: 'string', pattern: '^[0-9a-fA-F]{64}$' },
+              description: 'Optional 64-hex offer ID filter'
+            }
+          ],
+          responses: {
+            '200': { description: 'Shared MN marketplace offers, join requests, and summary counts' },
+            '400': { description: 'Invalid offerId format' },
+            '500': { description: 'Failed to fetch Shared MN marketplace offers' }
+          }
+        }
+      },
+      '/api/sharedmn/{id}': {
+        get: {
+          tags: ['Consensus & Validators'],
+          summary: 'Detailed KTIP-0013 Shared MN offer including shareable KTSMOFFER1 package and matching join requests',
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', pattern: '^[0-9a-fA-F]{64}$' },
+              description: '64-hex Shared MN offer ID'
+            }
+          ],
+          responses: {
+            '200': { description: 'Shared MN offer detail and join requests' },
+            '400': { description: 'Invalid offerId format' },
+            '404': { description: 'Offer not found, expired, or cancelled' },
+            '503': { description: 'Connected node does not support Shared MN RPCs' }
           }
         }
       },

@@ -6,9 +6,28 @@ import { formatDurationSeconds, formatNumber, shortenHash } from '~/utils/format
 
 const { locale, t } = useI18n()
 const { data: valData, refresh } = await useFetch('/api/validators')
+const { data: sharedMnData, refresh: refreshSharedMn } = await useFetch('/api/sharedmn')
+
+async function refreshAll() {
+  await Promise.all([refresh(), refreshSharedMn()])
+}
 
 const activeTab = ref('pool')
-const tabKeys = ['pool', 'llmq', 'masternodes']
+const tabKeys = ['pool', 'llmq', 'masternodes', 'sharedmn']
+
+const copiedOfferId = ref('')
+let copiedTimer = null
+async function copyOfferId(id) {
+  if (!id || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return
+  try {
+    await navigator.clipboard.writeText(id)
+    copiedOfferId.value = id
+    if (copiedTimer) clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => {
+      if (copiedOfferId.value === id) copiedOfferId.value = ''
+    }, 2000)
+  } catch (_) {}
+}
 
 function onTabKeydown(e) {
   const idx = tabKeys.indexOf(activeTab.value)
@@ -104,7 +123,7 @@ function trackLabel(track) {
       </div>
       <button
         type="button"
-        @click="refresh()"
+        @click="refreshAll()"
         class="self-start lg:self-center h-9 px-3.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
       >
         <UIcon name="i-heroicons-arrow-path" class="w-4 h-4" aria-hidden="true" />
@@ -284,6 +303,16 @@ function trackLabel(track) {
           @click="activeTab = 'masternodes'"
         >
           {{ t('tabMasternodes') }} ({{ valData?.masternodes?.length || 0 }})
+        </button>
+        <button
+          id="val-tab-sharedmn"
+          role="tab"
+          type="button"
+          :aria-selected="activeTab === 'sharedmn' ? 'true' : 'false'"
+          :tabindex="activeTab === 'sharedmn' ? 0 : -1"
+          @click="activeTab = 'sharedmn'"
+        >
+          {{ t('tabSharedMn') }} ({{ sharedMnData?.summary?.offerCount || 0 }})
         </button>
       </div>
 
@@ -557,6 +586,200 @@ function trackLabel(track) {
           </div>
           <div v-else class="py-10 text-center text-slate-500 dark:text-slate-400 text-sm">
             {{ t('noMasternodes') }}
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: KTIP-0013 Shared MN Marketplace -->
+      <div role="tabpanel" aria-labelledby="val-tab-sharedmn" :hidden="activeTab !== 'sharedmn' ? true : undefined">
+        <div class="glass-card rounded-2xl p-6 space-y-5">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <h3 class="text-base font-bold text-slate-800 dark:text-white">{{ t('sharedMnTitle') }}</h3>
+              <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">{{ t('sharedMnDesc') }}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs shrink-0">
+              <span class="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 font-semibold">
+                {{ t('sharedMnActiveOffers') }}: {{ sharedMnData?.summary?.offerCount || 0 }}
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
+                {{ t('sharedMnOpenSlots') }}: {{ sharedMnData?.summary?.totalOpenSlots || 0 }}
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300 font-semibold">
+                {{ t('sharedMnJoinRequests') }}: {{ sharedMnData?.summary?.joinRequestCount || 0 }}
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-white/5 text-slate-600 dark:text-slate-300 font-mono font-semibold">
+                KTIP-0013 • Proto 71013
+              </span>
+            </div>
+          </div>
+
+          <div
+            v-if="sharedMnData?.available === false"
+            class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs sm:text-sm text-amber-800 dark:text-amber-200"
+          >
+            {{ t('sharedMnUnavailable') }}
+          </div>
+
+          <div v-else-if="sharedMnData?.offers?.length" class="space-y-4">
+            <div
+              v-for="offer in sharedMnData.offers"
+              :key="offer.offerId"
+              class="rounded-xl p-4 sm:p-5 bg-slate-100/70 dark:bg-white/5 border border-slate-200 dark:border-white/10 space-y-4"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <code class="font-mono text-xs sm:text-sm font-bold text-slate-800 dark:text-white" :title="offer.offerId">
+                    {{ shortenHash(offer.offerId, 10) }}
+                  </code>
+                  <button
+                    type="button"
+                    @click="copyOfferId(offer.offerId)"
+                    class="px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 dark:bg-white/10 dark:hover:bg-white/15 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    {{ copiedOfferId === offer.offerId ? t('copied') : t('sharedMnCopyOfferId') }}
+                  </button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 capitalize">
+                    {{ offer.mode }}
+                  </span>
+                  <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 uppercase">
+                    {{ offer.source }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 text-xs">
+                <div class="p-2.5 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-white/5">
+                  <div class="text-slate-500">Collateral</div>
+                  <div class="font-mono font-bold text-slate-800 dark:text-white mt-0.5">
+                    {{ formatNumber(offer.collateralAmount, 2) }} KRISTA
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-white/5">
+                  <div class="text-slate-500">{{ t('sharedMnOpenSlots') }}</div>
+                  <div class="font-mono font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">
+                    {{ offer.openSlots }} / {{ offer.totalSlots }}
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-white/5">
+                  <div class="text-slate-500">{{ t('sharedMnCsvLock') }}</div>
+                  <div class="font-mono font-bold text-slate-800 dark:text-white mt-0.5">
+                    ~{{ formatNumber(offer.csvLockDays, 1) }}d
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-white/5">
+                  <div class="text-slate-500">{{ t('sharedMnAdminThreshold') }}</div>
+                  <div class="font-mono font-bold text-slate-800 dark:text-white mt-0.5">
+                    {{ offer.adminM }} / {{ offer.totalSlots }}
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-white/5">
+                  <div class="text-slate-500">{{ t('sharedMnExpiresIn') }}</div>
+                  <div class="font-mono font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                    {{ formatDurationSeconds(offer.expiresInSecs, locale) }}
+                  </div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/70 dark:border-white/5">
+                  <div class="text-slate-500">{{ t('sharedMnProofOfFunds') }}</div>
+                  <div class="font-mono mt-0.5 truncate">
+                    <NuxtLink
+                      v-if="offer.fundsTxid"
+                      :to="`/tx/${offer.fundsTxid}`"
+                      class="text-brand-blue font-semibold hover:underline"
+                      :title="`${offer.fundsTxid}:${offer.fundsVout}`"
+                    >
+                      {{ shortenHash(offer.fundsTxid, 6) }}:{{ offer.fundsVout }}
+                    </NuxtLink>
+                    <span v-else class="text-slate-400">—</span>
+                  </div>
+                  <div v-if="offer.fundsAmount > 0" class="text-[11px] font-mono text-slate-500">
+                    {{ formatNumber(offer.fundsAmount, 2) }} KRISTA
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="offer.contact" class="text-xs text-slate-600 dark:text-slate-300">
+                <span class="font-semibold text-slate-700 dark:text-slate-200">{{ t('sharedMnContact') }}:</span>
+                <span class="ml-1.5 font-mono">{{ offer.contact }}</span>
+              </div>
+
+              <div v-if="offer.slots?.length" class="space-y-1.5">
+                <div class="text-xs font-semibold text-slate-600 dark:text-slate-300">{{ t('sharedMnSlotsLabel') }}</div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                  <span
+                    v-for="s in offer.slots"
+                    :key="`${offer.offerId}-slot-${s.slot}`"
+                    class="px-2.5 py-1 rounded-lg border font-mono"
+                    :class="s.role === 'coordinator'
+                      ? 'bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-300'
+                      : 'bg-slate-200/60 dark:bg-white/5 border-slate-300/60 dark:border-white/10 text-slate-700 dark:text-slate-200'"
+                  >
+                    #{{ s.slot }} {{ s.role }} • {{ s.sharePct }} ({{ formatNumber(s.amount, 2) }} KRISTA)
+                  </span>
+                </div>
+              </div>
+
+              <div class="pt-3 border-t border-slate-200/70 dark:border-white/10 space-y-2">
+                <div class="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {{ t('sharedMnJoinRequests') }} ({{ offer.joinRequests?.length || 0 }})
+                </div>
+                <div v-if="offer.joinRequests?.length" tabindex="0" role="region" :aria-label="`${t('sharedMnJoinRequests')} ${shortenHash(offer.offerId, 6)}`" class="table-wrapper">
+                  <table class="text-left text-xs">
+                    <thead class="bg-slate-200/60 dark:bg-slate-900/80 text-slate-700 dark:text-gray-300 font-semibold uppercase">
+                      <tr>
+                        <th scope="col" class="p-2.5">Slot</th>
+                        <th scope="col" class="p-2.5">{{ t('payoutAddressLabel') }}</th>
+                        <th scope="col" class="p-2.5">{{ t('sharedMnProofOfFunds') }}</th>
+                        <th scope="col" class="p-2.5">{{ t('sharedMnContact') }}</th>
+                        <th scope="col" class="p-2.5 text-right">{{ t('sharedMnExpiresIn') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200/60 dark:divide-white/5">
+                      <tr v-for="jr in offer.joinRequests" :key="jr.joinId">
+                        <td class="p-2.5 font-mono font-bold">#{{ jr.slotIndex }}</td>
+                        <td class="p-2.5 font-mono">
+                          <NuxtLink
+                            v-if="jr.payoutAddress"
+                            :to="`/address/${jr.payoutAddress}`"
+                            class="text-brand-salmon font-semibold hover:underline"
+                          >
+                            {{ shortenHash(jr.payoutAddress, 8) }}
+                          </NuxtLink>
+                          <span v-else class="text-slate-400">—</span>
+                        </td>
+                        <td class="p-2.5 font-mono whitespace-nowrap">
+                          <NuxtLink
+                            v-if="jr.fundsTxid"
+                            :to="`/tx/${jr.fundsTxid}`"
+                            class="text-brand-blue hover:underline"
+                          >
+                            {{ shortenHash(jr.fundsTxid, 6) }}:{{ jr.fundsVout }}
+                          </NuxtLink>
+                          <span v-if="jr.fundsAmount > 0" class="ml-1 text-slate-500">
+                            ({{ formatNumber(jr.fundsAmount, 2) }} KRISTA)
+                          </span>
+                        </td>
+                        <td class="p-2.5 font-mono text-slate-600 dark:text-slate-300">{{ jr.contact || '—' }}</td>
+                        <td class="p-2.5 text-right font-mono text-amber-700 dark:text-amber-300">
+                          {{ formatDurationSeconds(jr.expiresInSecs, locale) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p v-else class="text-xs text-slate-500 dark:text-slate-400">
+                  {{ t('sharedMnNoJoinRequests') }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div v-else class="py-10 px-4 text-center rounded-xl bg-slate-100/60 dark:bg-white/5 border border-dashed border-slate-300 dark:border-white/15 space-y-2">
+            <p class="text-sm font-bold text-slate-700 dark:text-slate-200">{{ t('sharedMnEmptyTitle') }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">{{ t('sharedMnEmptyDesc') }}</p>
+            <p class="text-[11px] font-mono text-slate-400 pt-1">sharedmn listoffers • GET /api/sharedmn</p>
           </div>
         </div>
       </div>

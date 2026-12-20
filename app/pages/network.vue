@@ -139,7 +139,7 @@ const volumeBars = computed(() => {
         <p class="text-xs text-slate-500">{{ t('connectedPeers') }}</p>
         <p class="text-2xl font-extrabold text-brand-blue mt-1">{{ net.peers?.length || 0 }} {{ t('peers') }}</p>
         <p class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 mt-1">
-          {{ net.bip324PeersCount || 0 }} {{ t('bip324Transport') }}
+          {{ net.bip324PeersCount || 0 }} {{ t('bip324Transport') }} • {{ net.proto71013PeersCount || 0 }} Proto 71013
         </p>
       </div>
     </div>

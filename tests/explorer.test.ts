@@ -5,6 +5,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  PROTOCOL_VERSION_CURRENT,
+  SHMN_JOIN_PROTO_VERSION,
+  ADAM_EMERGENCY_LIVENESS_HEIGHT,
+  LLMQ_MID_EPOCH_TURNOVER_HEIGHT,
   calculateBlockSubsidy,
   calculateTotalSupply,
   calculateRewardFlushThreshold,
@@ -79,6 +83,12 @@ import {
   resolveClientIp,
   resolveSafeOpenApiServerUrl
 } from '../server/utils/security.ts'
+import {
+  buildSharedMnOverview,
+  sanitizeSharedMnOffer,
+  sanitizeSharedMnJoinRequest,
+  isSharedMnRpcUnavailableError
+} from '../server/utils/sharedmn.ts'
 import { explorerTranslations, translateKey } from '../app/composables/useI18n.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -98,7 +108,7 @@ function listFilesRecursive(dir: string, ext: string): string[] {
   return out
 }
 
-describe('KristaTech Protocol & Tokenomics Math (v2.6.0.0 / 71012)', () => {
+describe('KristaTech Protocol & Tokenomics Math (v2.6.0.0 / 71013)', () => {
   it('computes exact C++ CMasternode::GetBlockValue subsidy schedule', () => {
     assert.equal(calculateBlockSubsidy(0), 0)
     assert.equal(calculateBlockSubsidy(1), 0)
@@ -767,7 +777,10 @@ describe('API v2.3 Utilities, Validation, Caching, Fees, Validator Stats, SSE & 
       '/api/address/{id}/balance',
       '/api/address/{id}/utxos',
       '/api/address/{id}/txs',
-      '/api/validator/{address}'
+      '/api/validators',
+      '/api/validator/{address}',
+      '/api/sharedmn',
+      '/api/sharedmn/{id}'
     ]) {
       assert.ok(paths.includes(requiredPath), `OpenAPI spec missing ${requiredPath}`)
     }
@@ -868,5 +881,160 @@ describe('API v2.3 Utilities, Validation, Caching, Fees, Validator Stats, SSE & 
     assert.match(EXPLORER_PAGE_CSP, /frame-ancestors 'none'/)
     assert.match(EXPLORER_PAGE_CSP, /object-src 'none'/)
     assert.equal(EXPLORER_API_CSP, "default-src 'none'; frame-ancestors 'none'")
+  })
+
+  it('supports Proto 71013 constants, read-only sharedmn RPC guard, and Shared MN overview sanitization', () => {
+    // 1. Core v2.6.0.0 / Proto 71013 constants & height-gated milestones
+    assert.equal(PROTOCOL_VERSION_CURRENT, 71013)
+    assert.equal(SHMN_JOIN_PROTO_VERSION, 71013)
+    assert.equal(ADAM_EMERGENCY_LIVENESS_HEIGHT, 12165)
+    assert.equal(LLMQ_MID_EPOCH_TURNOVER_HEIGHT, 16600)
+
+    // 2. Read-only sharedmn RPC guard allows only listoffers, getoffer, and listjoinrequests
+    assert.equal(ALLOWED_RPC_METHODS.has('sharedmn'), true)
+    assert.doesNotThrow(() => assertAllowedRpcMethod('sharedmn', ['listoffers']))
+    assert.doesNotThrow(() => assertAllowedRpcMethod('sharedmn', ['getoffer', 'a'.repeat(64)]))
+    assert.doesNotThrow(() => assertAllowedRpcMethod('sharedmn', ['listjoinrequests']))
+    for (const mutating of [
+      'publishoffer',
+      'importoffer',
+      'canceloffer',
+      'joinrequest',
+      'importjoinrequest',
+      'create_vault',
+      'verify_vault',
+      'sign_protx_leaf',
+      'build_ctv_exit',
+      'build_coop_exit',
+      'finalize_coop_exit',
+      ''
+    ]) {
+      assert.throws(() => assertAllowedRpcMethod('sharedmn', [mutating]), `Expected sharedmn ${mutating} to be blocked`)
+    }
+
+    // 3. Sanitizer strips wallet-ownership flags & control characters, preserves package on getoffer, groups join requests
+    const offerIdA = 'a'.repeat(64)
+    const offerIdB = 'b'.repeat(64)
+    const rawOffers = [
+      {
+        offerId: offerIdA,
+        version: 1,
+        source: 'p2p',
+        isMine: true,
+        coordinatorPubKey: '02' + '1'.repeat(64),
+        mode: 'trustless',
+        csvLock: 8640,
+        csvLockType: 'blocks',
+        csvLockDays: 3.004,
+        adminM: 2,
+        collateralAmountSat: 420000000000,
+        collateralAmount: 4200,
+        refundFeeSat: 1000,
+        totalSlots: 2,
+        openSlots: 1,
+        joinRequestCount: 0,
+        slots: [
+          { slot: 0, role: 'coordinator', shareBps: 5000, sharePct: '50.00%', amountSat: 210000000000, amount: 2100 },
+          { slot: 1, role: 'co-owner', shareBps: 5000, sharePct: '50.00%', amountSat: 210000000000, amount: 2100 }
+        ],
+        createdTime: 1797780000,
+        expiresAt: 1797866400,
+        expiresInSecs: 86400,
+        fundsTxid: 'c'.repeat(64),
+        fundsVout: 0,
+        fundsAmountSat: 210000000000,
+        fundsAmount: 2100,
+        contact: 'tg:@alice\u0007\n',
+        firstSeen: 1797780005,
+        package: 'KTSMOFFER1abc'
+      },
+      {
+        offerId: offerIdB,
+        version: 1,
+        source: 'local',
+        isMine: false,
+        coordinatorPubKey: '03' + '2'.repeat(64),
+        mode: 'trustless',
+        csvLock: 8640,
+        csvLockType: 'blocks',
+        csvLockDays: 3,
+        adminM: 2,
+        collateralAmountSat: 420000000000,
+        collateralAmount: 4200,
+        refundFeeSat: 1000,
+        totalSlots: 4,
+        openSlots: 3,
+        joinRequestCount: 0,
+        slots: [],
+        createdTime: 1797781000,
+        expiresAt: 1797867400,
+        expiresInSecs: 86400,
+        fundsTxid: 'd'.repeat(64),
+        fundsVout: 1,
+        fundsAmountSat: 105000000000,
+        fundsAmount: 1050,
+        contact: '',
+        firstSeen: 1797781002
+      }
+    ]
+    const rawJoins = [
+      {
+        joinId: 'e'.repeat(64),
+        offerId: offerIdA,
+        slotIndex: 1,
+        shareBps: 5000,
+        slotAmountSat: 210000000000,
+        slotAmount: 2100,
+        fundsTxid: 'f'.repeat(64),
+        fundsVout: 0,
+        fundsAmountSat: 210000000000,
+        fundsAmount: 2100,
+        fundsPubKey: '03' + '3'.repeat(64),
+        participantPubKey: '03' + '4'.repeat(64),
+        payoutAddress: TREASURY_ADDRESS,
+        contact: 'mail\u0000@bob',
+        createdTime: 1797780100,
+        expiresAt: 1797866500,
+        expiresInSecs: 86000,
+        source: 'p2p',
+        isMine: true,
+        isForMyOffer: true
+      }
+    ]
+
+    const sanitizedOffer = sanitizeSharedMnOffer(rawOffers[0])
+    assert.ok(sanitizedOffer)
+    assert.equal('isMine' in sanitizedOffer, false)
+    assert.equal(sanitizedOffer.contact, 'tg:@alice')
+    assert.equal(sanitizedOffer.package, 'KTSMOFFER1abc')
+    assert.equal(sanitizedOffer.csvLockDays, 3)
+
+    const sanitizedJoin = sanitizeSharedMnJoinRequest(rawJoins[0])
+    assert.ok(sanitizedJoin)
+    assert.equal('isMine' in sanitizedJoin, false)
+    assert.equal('isForMyOffer' in sanitizedJoin, false)
+    assert.equal(sanitizedJoin.contact, 'mail@bob')
+
+    const overview = buildSharedMnOverview(rawOffers, rawJoins)
+    assert.equal(overview.summary.offerCount, 2)
+    assert.equal(overview.summary.totalSlots, 6)
+    assert.equal(overview.summary.totalOpenSlots, 4)
+    assert.equal(overview.summary.joinRequestCount, 1)
+    assert.equal(overview.summary.totalCollateralKrista, 8400)
+    // Sorted newest first
+    assert.equal(overview.offers[0]!.offerId, offerIdB)
+    assert.equal(overview.offers[1]!.offerId, offerIdA)
+    assert.equal(overview.offers[1]!.joinRequestCount, 1)
+    assert.equal(overview.offers[1]!.joinRequests?.length, 1)
+
+    const filtered = buildSharedMnOverview(rawOffers, rawJoins, offerIdA)
+    assert.equal(filtered.summary.offerCount, 1)
+    assert.equal(filtered.summary.joinRequestCount, 1)
+    assert.equal(filtered.offers[0]!.offerId, offerIdA)
+
+    // 4. RPC unavailability detection
+    assert.equal(isSharedMnRpcUnavailableError(new Error('RPC Error: {"code":-32601,"message":"Method not found"}')), true)
+    assert.equal(isSharedMnRpcUnavailableError(new Error("Unknown sharedmn command 'listjoinrequests'")), true)
+    assert.equal(isSharedMnRpcUnavailableError(new Error('Offer not found (expired, already cancelled, or unknown)')), false)
   })
 })
